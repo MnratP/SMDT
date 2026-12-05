@@ -2,18 +2,18 @@ name: TikTok Branch Tracker
 
 on:
   schedule:
-    # เวลาใน GitHub Actions เป็นเวลา UTC (เวลาไทย = UTC + 7 ชั่วโมง)
-    - cron: "15 13 * * *"   # รอบที่ 1: 20:15 น. เวลาไทย
+    # เวลาใน GitHub Actions เป็นเวลา UTC (เวลาไทย = UTC + 7 ชั่วโมง / UTC = เวลาไทย - 7 ชั่วโมง)
+    - cron: "15 13 * * *"  # รอบที่ 1: 20:15 น. เวลาไทย
     - cron: "0 17 * * *"   # รอบที่ 2: 00:00 น. เวลาไทย (เก็บตกสาขาถัดไปอัตโนมัติ)
-    - cron: "0 22 * * *"    # รอบที่ 3: 05:00 น. เวลาไทย (เก็บตกรอบสุดท้าย)
+    - cron: "0 22 * * *"   # รอบที่ 3: 05:00 น. เวลาไทย (เก็บตกรอบสุดท้ายก่อนเช้า)
 
   # ปุ่มกด Run workflow บนหน้าเว็บ GitHub เพื่อให้ทีม Operation สั่งรันเองได้ทุกเมื่อ
   workflow_dispatch:
     inputs:
       batch_size:
-        description: "จำนวนสาขาต่อรอบ (ใส่ 50 หรือพิมพ์ all เพื่อรันครบทุกสาขาในรอบเดียว)"
+        description: "จำนวนสาขาต่อรอบ (ใส่ 100 สำหรับ 3 รอบ หรือพิมพ์ all เพื่อรันครบทุกสาขาในรอบเดียว)"
         required: false
-        default: "50"
+        default: "100"
       days:
         description: "จำนวนวันที่ต้องการดึงโพสต์ย้อนหลัง"
         required: false
@@ -43,16 +43,18 @@ permissions:
 jobs:
   track-tiktok:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # เพดานสูงสุดของ GitHub Actions คือ 360 นาที (6 ชั่วโมง) ตั้งไว้ 350 นาทีเผื่อเวลา Commit ไฟล์ตอนท้าย
+    timeout-minutes: 350
 
     env:
       GITHUB_SOURCE_PATH: "รายชื่อสาขา_Hyper_TikTok_New.xlsx"
       GITHUB_EXPORT_DIR: "out_tiktok_batch"
-      BATCH_SIZE: ${{ inputs.batch_size || '50' }}
+      BATCH_SIZE: ${{ inputs.batch_size || '100' }}
       DAYS: ${{ inputs.days || '45' }}
       LIMIT: ${{ inputs.limit || '150' }}
       TEST_CODES: ${{ inputs.test_codes || '' }}
       RUN_TAG: ${{ inputs.run_tag || '' }}
+      SOFT_TIME_LIMIT_MINUTES: "330"
 
     steps:
       - name: 1) ดึงไฟล์จาก Repo
