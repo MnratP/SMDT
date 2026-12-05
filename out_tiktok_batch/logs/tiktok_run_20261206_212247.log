@@ -1,0 +1,35 @@
+2026-12-05 14:22:47,088 | INFO | Log started -> out_tiktok_batch/logs/tiktok_run_20261206_212247.log
+2026-12-05 14:22:47,088 | INFO | พบสาขาที่ยังขาด followers หรือ profile_like: 0 สาขา
+2026-12-05 14:22:47,088 | INFO | ✅ อัปเดต followers/profile_like เพิ่ม: 0/0 สาขา
+2026-12-05 14:22:47,115 | INFO | สาขาใน Excel: 235 | เสร็จแล้วสะสม (OK): 0 | ไม่มีลิงก์: 12 | รอดึงเพิ่ม: 223 | รันรอบนี้: 50
+2026-12-05 14:22:47,115 | INFO | [1/50] > 5182 เลียบคลองสอง @lotus_liabklongsong
+2026-12-05 14:29:34,537 | INFO |    ✅ saved checkpoint 5182 | posts=51 | covers=51/51 | followers=1705 | profile_like=60400
+2026-12-05 14:29:40,434 | INFO | [2/50] > 5008 นครศรีธรรมราช @lotuss_nakornsri
+2026-12-05 14:37:30,135 | INFO |    ✅ saved checkpoint 5008 | posts=150 | covers=150/150 | followers=14900 | profile_like=139800
+2026-12-05 14:37:34,258 | INFO | [3/50] > 5041 สมุย @lotussamui
+2026-12-05 14:45:30,622 | INFO |    ✅ saved checkpoint 5041 | posts=41 | covers=41/41 | followers=1157 | profile_like=7486
+2026-12-05 14:45:34,322 | INFO | [4/50] > 5074 ระนอง @lotussranong
+2026-12-05 14:54:16,798 | INFO |    ✅ saved checkpoint 5074 | posts=84 | covers=84/84 | followers=1916 | profile_like=14800
+2026-12-05 14:54:20,538 | INFO | [5/50] > 5013 สุราษฎร์ธานี @5013_mall.surat
+2026-12-05 15:02:14,719 | INFO |    ✅ saved checkpoint 5013 | posts=48 | covers=48/48 | followers=2297 | profile_like=22100
+2026-12-05 15:02:19,106 | INFO | [6/50] > 5004 พัทยา @lotuss.south.patt
+2026-12-05 15:09:26,015 | INFO |    ✅ saved checkpoint 5004 | posts=46 | covers=46/46 | followers=1017 | profile_like=8751
+2026-12-05 15:09:30,995 | INFO | [7/50] > 5033 พัทยาเหนือ @lotuss_north_pattaya
+2026-12-05 15:17:33,111 | INFO |    ✅ saved checkpoint 5033 | posts=112 | covers=112/112 | followers=83100 | profile_like=6400
+2026-12-05 15:17:36,693 | INFO | [8/50] > 5039 ระยอง @lotus.rayong33
+2026-12-05 15:25:39,524 | INFO |    ✅ saved checkpoint 5039 | posts=141 | covers=141/141 | followers=1398 | profile_like=4602
+2026-12-05 15:25:45,325 | INFO | [9/50] > 5070 บ้านฉาง @lotuss.mall.baanc
+2026-12-05 15:32:14,233 | INFO |    ✅ saved checkpoint 5070 | posts=5 | covers=5/5 | followers=1261 | profile_like=7025
+2026-12-05 15:32:17,773 | INFO | [10/50] > 5014 อยุุธยา @lotusmallayutthaya
+2026-12-05 15:40:49,432 | INFO |    ✅ saved checkpoint 5014 | posts=128 | covers=128/128 | followers=254 | profile_like=2112
+2026-12-05 15:40:54,981 | INFO | [11/50] > 5018 รามอินทรา @lotussramintra
+2026-12-05 15:48:44,215 | INFO |    ✅ saved checkpoint 5018 | posts=78 | covers=78/78 | followers=487 | profile_like=5070
+2026-12-05 15:48:47,272 | INFO | [12/50] > 5021 แจ้งวัฒนะ @mall_chaengwattana
+2026-12-05 15:56:07,067 | INFO |    ✅ saved checkpoint 5021 | posts=52 | covers=52/52 | followers=353 | profile_like=3707
+2026-12-05 15:56:10,437 | INFO | [13/50] > 5023 หลักสี่ @lotussmall_laksi
+2026-12-05 16:04:19,309 | INFO |    ✅ saved checkpoint 5023 | posts=147 | covers=147/147 | followers=1177 | profile_like=9598
+2026-12-05 16:04:23,880 | INFO | [14/50] > 5040 ลาดพร้าว @lotussmall.ladprao
+2026-12-05 16:11:51,448 | INFO |    ✅ saved checkpoint 5040 | posts=48 | covers=48/48 | followers=127 | profile_like=1093
+2026-12-05 16:11:57,268 | INFO | [15/50] > 5051 วังหิน @lotuss_wanghin_mall
+2026-12-05 16:20:02,332 | INFO |    ✅ saved checkpoint 5051 | posts=117 | covers=117/117 | followers=547 | profile_like=2802
+2026-12-05 16:20:06,876 | INFO | [16/50] > 5057 ลพบุรี @lotus.mall.lopbur
