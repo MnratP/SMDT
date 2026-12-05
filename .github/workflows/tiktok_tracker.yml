@@ -1,0 +1,84 @@
+name: TikTok Branch Tracker
+
+on:
+  schedule:
+    # เวลาใน GitHub Actions เป็นเวลา UTC (เวลาไทย = UTC + 7 ชั่วโมง)
+    - cron: "0 13 * * *"   # รอบที่ 1: 20:00 น. เวลาไทย
+    - cron: "0 17 * * *"   # รอบที่ 2: 00:00 น. เวลาไทย (เก็บตกสาขาถัดไปอัตโนมัติ)
+    - cron: "0 22 * * *"    # รอบที่ 3: 05:00 น. เวลาไทย (เก็บตกรอบสุดท้าย)
+
+  # ปุ่มกด Run workflow บนหน้าเว็บ GitHub เพื่อให้ทีม Operation สั่งรันเองได้ทุกเมื่อ
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: "จำนวนสาขาต่อรอบ (ใส่ 50 หรือพิมพ์ all เพื่อรันครบทุกสาขาในรอบเดียว)"
+        required: false
+        default: "50"
+      days:
+        description: "จำนวนวันที่ต้องการดึงโพสต์ย้อนหลัง"
+        required: false
+        default: "45"
+      limit:
+        description: "จำนวนโพสต์สูงสุดต่อสาขาที่ให้ yt-dlp อ่าน"
+        required: false
+        default: "150"
+      test_codes:
+        description: "รหัสสาขาที่ต้องการเจาะจงรัน คั่นด้วยลูกน้ำ เช่น 101,105 (เว้นว่าง = รันปกติ)"
+        required: false
+        default: ""
+      run_tag:
+        description: "รหัสรอบ YYYYMMDD (เว้นว่าง = ใช้วันที่ปัจจุบันตามเวลาไทยอัตโนมัติ)"
+        required: false
+        default: ""
+
+# ป้องกันการรันซ้อนทับกันเองหากรอบก่อนหน้ายังไม่จบ
+concurrency:
+  group: tiktok-branch-tracker
+  cancel-in-progress: false
+
+# อนุญาตให้ GitHub Actions บันทึกไฟล์ผลลัพธ์กลับเข้า Repo MnratP/SMDT ได้โดยตรง
+permissions:
+  contents: write
+
+jobs:
+  track-tiktok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    env:
+      GITHUB_SOURCE_PATH: "รายชื่อสาขา_Hyper_TikTok_New.xlsx"
+      GITHUB_EXPORT_DIR: "out_tiktok_batch"
+      BATCH_SIZE: ${{ inputs.batch_size || '50' }}
+      DAYS: ${{ inputs.days || '45' }}
+      LIMIT: ${{ inputs.limit || '150' }}
+      TEST_CODES: ${{ inputs.test_codes || '' }}
+      RUN_TAG: ${{ inputs.run_tag || '' }}
+
+    steps:
+      - name: 1) ดึงไฟล์จาก Repo
+        uses: actions/checkout@v4
+
+      - name: 2) ติดตั้ง Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 3) ติดตั้งไลบรารี (อัปเดต yt-dlp เป็นเวอร์ชันล่าสุดเสมอ)
+        run: pip install -q -U -r requirements.txt
+
+      - name: 4) รันสคริปต์ดึงข้อมูล TikTok
+        run: python run_tiktok_tracker.py
+
+      - name: 5) บันทึกผลลัพธ์และ Checkpoint กลับขึ้น Repo
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${GITHUB_EXPORT_DIR}"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(tiktok): update ${GITHUB_EXPORT_DIR} [skip ci]"
+            git pull --rebase origin HEAD
+            git push origin HEAD
+          else
+            echo "ไม่มีไฟล์เปลี่ยนแปลงใน ${GITHUB_EXPORT_DIR}"
+          fi
