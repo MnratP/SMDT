@@ -54,15 +54,16 @@ if not os.path.exists(EXCEL):
     raise FileNotFoundError(f"ไม่พบไฟล์รายชื่อสาขาใน Repo: {EXCEL}")
 
 # จำนวนวันที่ต้องการดึงโพสต์ย้อนหลัง นับจากวันปัจจุบัน (เช่น 45 = ดึงโพสต์ย้อนหลัง 45 วัน)
-DAYS = int(os.getenv("DAYS", "45"))
+DAYS = int(os.getenv("DAYS", "45") or "45")
 
 # จำนวนโพสต์สูงสุดต่อ 1 สาขา ที่ให้ yt-dlp กวาดอ่านจากหน้าโปรไฟล์ (ป้องกันการอ่านคลิปเก่าเกินจำเป็น)
-LIMIT = int(os.getenv("LIMIT", "150"))
+LIMIT = int(os.getenv("LIMIT", "150") or "150")
 
 # จำนวนสาขาที่จะดึงต่อการรัน 1 รอบ เพื่อป้องกันรันนานเกินเวลาหรือโดน TikTok บล็อก
-# - ใส่ตัวเลข เช่น "50" = แบ่งรันรอบละ 50 สาขา (รอบถัดไปจะดึงต่อจากสาขาที่ยังไม่อยู่ใน Checkpoint อัตโนมัติ)
+# - มีทั้งหมดราว 217 สาขา แบ่งรัน 3 รอบ (20:00, 23:00, 04:00) จึงตั้งค่าเริ่มต้นเป็น "100" สาขา/รอบ
+#   (รอบแรก 100 + รอบสอง 100 + รอบตีสี่เก็บที่เหลืออีก 17 สาขา พร้อมเผื่อโควตาเก็บตกสาขาที่ติดบล็อกชั่วคราว)
 # - ใส่ "all", "0", "none" หรือเว้นว่าง "" = รันทุกสาขาที่เหลือทั้งหมดให้จบในรอบเดียว (BATCH_SIZE = None)
-_batch_env = os.getenv("BATCH_SIZE", "50").strip()
+_batch_env = os.getenv("BATCH_SIZE", "100").strip()
 BATCH_SIZE = None if _batch_env.lower() in ("", "none", "0", "all") else int(_batch_env)
 
 # รหัสสาขาที่ต้องการเจาะจงรันเฉพาะกิจ คั่นด้วยลูกน้ำ เช่น "101,105,208"
@@ -70,10 +71,20 @@ BATCH_SIZE = None if _batch_env.lower() in ("", "none", "0", "all") else int(_ba
 _test_env = os.getenv("TEST_CODES", "").strip()
 TEST_CODES = [c.strip() for c in _test_env.split(",") if c.strip()] if _test_env else None
 
-# รหัสประจำรอบการรัน รูปแบบ YYYYMMDD (เช่น "20261205") ใช้แยกโฟลเดอร์ Checkpoint ไม่ให้ปนกับข้อมูลวันอื่น
-# - หากเว้นว่าง "" (ค่าปกติ) จะใช้วันที่ปัจจุบันตามเวลาประเทศไทยให้อัตโนมัติ
-# - หากต้องการบังคับรันเก็บตกต่อจากรอบของวันก่อนหน้า สามารถระบุวันที่ เช่น "20261204" ได้
-RUN_TAG = os.getenv("RUN_TAG", "").strip() or datetime.now(TZ).strftime("%Y%m%d")
+# จำนวนชั่วโมงชดเชยเพื่อตัดรอบวันใหม่ (สำคัญมากสำหรับการรันข้ามเที่ยงคืน เช่น 20:00 -> 23:00 -> 04:00)
+# - ค่า "6" = ตัดขึ้นรอบวันใหม่ตั้งแต่ 18:00 น. เป็นต้นไป ทำให้รอบ 20:00 น., 23:00 น., 04:00 น.
+#   และการกดรันเก็บตกช่วงกลางวัน (ก่อน 18:00 น.) ใช้โฟลเดอร์ Checkpoint เดียวกันทั้งหมด (เป็นชื่อไฟล์ของเช้าวันส่งงาน)
+# - หากตั้งเป็น "-12" จะยึดวันที่เริ่มรันตอนค่ำเป็นชื่อไฟล์ (ตัดวันใหม่ตอนเที่ยงวัน 12:00 น.)
+# - หากรันเฉพาะช่วงเช้าหลังเที่ยงคืนอยู่แล้ว สามารถใช้ "6" หรือตั้งเป็น "0" ก็ได้
+CYCLE_SHIFT_HOURS = int(os.getenv("CYCLE_SHIFT_HOURS", "6") or "0")
+
+# รหัสประจำรอบการรัน รูปแบบ YYYYMMDD (เช่น "20261206") ใช้แยกโฟลเดอร์ Checkpoint ไม่ให้ปนกับข้อมูลวันอื่น
+# - หากเว้นว่าง "" (ค่าปกติ) จะคำนวณจากเวลาไทย + CYCLE_SHIFT_HOURS ให้อัตโนมัติ
+# - หากต้องการบังคับรันเก็บตกของวันไหนเจาะจง สามารถระบุวันที่ เช่น "20261205" ทับได้เลย
+RUN_TAG = (
+    os.getenv("RUN_TAG", "").strip()
+    or (datetime.now(TZ) + timedelta(hours=CYCLE_SHIFT_HOURS)).strftime("%Y%m%d")
+)
 
 # จำนวนคอมเมนต์สูงสุดต่อโพสต์ และจำนวนคอมเมนต์ตอบกลับ (Reply) สูงสุดต่อคอมเมนต์ที่ต้องการดึง
 MAX_COMMENTS_PER_POST = int(os.getenv("MAX_COMMENTS_PER_POST", "50") or "50")
@@ -582,8 +593,9 @@ logger.info("✅ อัปเดต followers/profile_like เพิ่ม: %d/%
 # 4) ตรวจสอบสาขาที่มีลิงก์ใน Excel แต่ยังไม่มีข้อมูล OK ใน checkpoints_<RUN_TAG> แล้วดึงเพิ่ม
 # ==============================================================================
 now = datetime.now(TZ)
-today = now.strftime("%Y-%m-%d")
-since = (now - timedelta(days=DAYS)).replace(hour=0, minute=0, second=0, microsecond=0)
+today = f"{RUN_TAG[:4]}-{RUN_TAG[4:6]}-{RUN_TAG[6:8]}" if re.fullmatch(r"\d{8}", RUN_TAG) else now.strftime("%Y-%m-%d")
+_base_date = Date.fromisoformat(today) - timedelta(days=DAYS)
+since = datetime(_base_date.year, _base_date.month, _base_date.day, 0, 0, 0, tzinfo=TZ)
 
 all_branches = read_branches(EXCEL)
 excel_code_map = {clean_branch_code(b["code"]): b for b in all_branches}
@@ -708,10 +720,8 @@ logger.info("🎉 สรุปล่าสุด (รอบ %s): ดึงสำ
 # 5) Export ไฟล์รวมจาก checkpoints_<RUN_TAG> ลงโฟลเดอร์ github_export_dir
 # ==============================================================================
 now = datetime.now(TZ)
-today = now.strftime("%Y-%m-%d")
+today = f"{RUN_TAG[:4]}-{RUN_TAG[4:6]}-{RUN_TAG[6:8]}" if re.fullmatch(r"\d{8}", RUN_TAG) else now.strftime("%Y-%m-%d")
 stamp = RUN_TAG
-if stamp == "20261126":
-    stamp = "20261127"
 
 LOCAL_EXPORT = os.path.join(tempfile.gettempdir(), f"tiktok_tmp_export_{stamp}")
 if os.path.exists(LOCAL_EXPORT):
