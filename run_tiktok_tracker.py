@@ -22,6 +22,13 @@ import openpyxl
 import pandas as pd
 import requests
 from yt_dlp import YoutubeDL
+try:
+    from yt_dlp.utils import RejectedVideoReached
+except ImportError:
+    class RejectedVideoReached(Exception):
+        pass
+
+SCRIPT_START_MONOTONIC = time.monotonic()
 
 # ==============================================================================
 # 1) ตั้งค่าตัวแปรสำหรับการรันแต่ละรอบ (Runtime Configuration Constants)
@@ -89,6 +96,11 @@ RUN_TAG = (
 # จำนวนคอมเมนต์สูงสุดต่อโพสต์ และจำนวนคอมเมนต์ตอบกลับ (Reply) สูงสุดต่อคอมเมนต์ที่ต้องการดึง
 MAX_COMMENTS_PER_POST = int(os.getenv("MAX_COMMENTS_PER_POST", "50") or "50")
 MAX_REPLIES_PER_COMMENT = int(os.getenv("MAX_REPLIES_PER_COMMENT", "20") or "20")
+
+# เวลาจำกัดสูงสุดต่อรอบ (นาที) ก่อนที่สคริปต์จะหยุดดึงสาขาเพิ่มอย่างปลอดภัย เพื่อลงไปสร้างไฟล์ Excel/CSV/Zip
+# - ต้องตั้งให้น้อยกว่าค่า timeout-minutes ในไฟล์ .yml อย่างน้อย 15-20 นาที (เช่น .yml ตั้ง 350 -> ตั้งค่านี้ 330)
+# - ช่วยป้องกันไม่ให้โดน GitHub สั่ง Cancel กลางคันจนไม่ได้ไฟล์ Excel ออกมา
+SOFT_TIME_LIMIT_MINUTES = int(os.getenv("SOFT_TIME_LIMIT_MINUTES", "330") or "330")
 
 # ==============================================================================
 # โครงสร้างโฟลเดอร์และไฟล์ระบบภายใน (อ้างอิงจาก github_export_dir และ RUN_TAG)
@@ -256,23 +268,70 @@ def file_to_data_uri(path):
 
 
 def fetch_posts(handle, limit, since):
+    collected_entries = []
+    state = {"seen": 0, "old_streak": 0, "fol": None, "like": None}
+
+    def _early_stop_filter(info_dict, *, incomplete=False):
+        if incomplete or not isinstance(info_dict, dict):
+            return None
+        if info_dict.get("_type") in ("playlist", "multi_video"):
+            return None
+        if state["fol"] is None and info_dict.get("channel_follower_count"):
+            state["fol"] = int(info_dict["channel_follower_count"])
+        if state["like"] is None and info_dict.get("channel_like_count") is not None:
+            state["like"] = int(info_dict["channel_like_count"])
+
+        state["seen"] += 1
+        collected_entries.append(info_dict)
+
+        ts = info_dict.get("timestamp")
+        if ts:
+            dt = datetime.fromtimestamp(ts, TZ)
+            if dt < since:
+                # ข้าม 5 คลิปแรกเผื่อเป็นคลิปปักหมุด (Pinned Posts มีได้สูงสุด 3 คลิป)
+                if state["seen"] > 5:
+                    state["old_streak"] += 1
+                    if state["old_streak"] >= 6:
+                        raise RejectedVideoReached("reached old posts past DAYS window")
+            else:
+                state["old_streak"] = 0
+        return None
+
     opts = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
         "playlistend": limit,
         "ignoreerrors": True,
+        "socket_timeout": 20,
+        "retries": 2,
+        "extractor_retries": 2,
+        "match_filter": _early_stop_filter,
         "http_headers": {"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"},
     }
-    with YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(f"https://www.tiktok.com/@{handle}", download=False)
-    if not info:
+    info = None
+    try:
+        with YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(f"https://www.tiktok.com/@{handle}", download=False)
+    except RejectedVideoReached:
+        pass
+
+    if not info and not collected_entries:
         raise RuntimeError("no data returned (blocked or handle changed)")
 
-    author_followers = int(info["channel_follower_count"]) if info.get("channel_follower_count") else None
-    author_profile_like = int(info["channel_like_count"]) if info.get("channel_like_count") is not None else None
+    author_followers = (
+        int(info["channel_follower_count"])
+        if isinstance(info, dict) and info.get("channel_follower_count")
+        else state["fol"]
+    )
+    author_profile_like = (
+        int(info["channel_like_count"])
+        if isinstance(info, dict) and info.get("channel_like_count") is not None
+        else state["like"]
+    )
+    entries = collected_entries if collected_entries else ((info.get("entries") or []) if isinstance(info, dict) else [])
     posts = []
-    for e in info.get("entries") or []:
+    for e in entries:
         if not e:
             continue
         if author_followers is None and e.get("channel_follower_count"):
@@ -651,6 +710,15 @@ logger.info(
 
 try:
     for idx, b in enumerate(to_run_now, 1):
+        elapsed_min = (time.monotonic() - SCRIPT_START_MONOTONIC) / 60.0
+        if SOFT_TIME_LIMIT_MINUTES > 0 and elapsed_min >= SOFT_TIME_LIMIT_MINUTES:
+            logger.warning(
+                "⏰ ใช้เวลาถึงเกณฑ์ปลอดภัย %.1f/%d นาทีแล้ว — หยุดดึงสาขาเพิ่มในรอบนี้ เพื่อไปสร้างไฟล์ Excel ทันที",
+                elapsed_min,
+                SOFT_TIME_LIMIT_MINUTES,
+            )
+            break
+
         code_str = clean_branch_code(b["code"])
         logger.info("[%d/%d] > %s %s @%s", idx, len(to_run_now), code_str, b["name"], b["handle"])
         ps, fol_from_ytdlp, like_from_ytdlp, last_err = None, None, None, None
