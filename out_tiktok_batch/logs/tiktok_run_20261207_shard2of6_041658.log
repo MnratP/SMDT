@@ -1,0 +1,9 @@
+2026-12-06 21:16:58,492 | INFO | Log started -> out_tiktok_batch/logs/tiktok_run_20261207_shard2of6_041658.log
+2026-12-06 21:16:58,658 | INFO | พบสาขาที่ยังขาด followers หรือ profile_like (ส่วนของเครื่องนี้): 0 สาขา
+2026-12-06 21:16:58,658 | INFO | ✅ อัปเดต followers/profile_like เพิ่ม: 0/0 สาขา
+2026-12-06 21:16:58,947 | INFO | เครื่องที่ 2/6 | สาขาใน Excel: 235 | เสร็จเดิม (OK): 217 | ไม่มีลิงก์: 12 | รอดึงรวม: 2 | แบ่งให้เครื่องนี้รัน: 1
+2026-12-06 21:16:58,947 | INFO | [Shard 2/6 | 1/1] > 5143 สตึก @lotus.satuek
+2026-12-06 21:17:04,331 | WARNING |    retry 1/2 in 5s (no data returned (blocked or handle changed))
+2026-12-06 21:17:12,108 | WARNING |    retry 2/2 in 10s (no data returned (blocked or handle changed))
+2026-12-06 21:17:24,986 | ERROR |    ❌ ดึงไม่ได้ (lotus.satuek): no data returned (blocked or handle changed)
+2026-12-06 21:17:24,986 | INFO | ✅ จบการทำงานโหมด scrape เครื่องที่ 2/6: สำเร็จเพิ่ม 0/1 สาขา
