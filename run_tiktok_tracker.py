@@ -591,6 +591,28 @@ def save_branch_checkpoint(code_str, b_info, posts_list, comments_dict, fol_val,
             json.dump(sorted(list(done)), f, ensure_ascii=False, indent=2)
 
 
+def is_tiktok_account_not_found(handle):
+    """ตรวจสอบว่าบัญชี TikTok ไม่มีอยู่จริง/ปิดบัญชี/เปลี่ยนชื่อ @handle ไปแล้วหรือไม่"""
+    try:
+        headers = {
+            "User-Agent": UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Referer": "https://www.tiktok.com/",
+        }
+        resp = requests.get(f"https://www.tiktok.com/@{handle}", headers=headers, timeout=15)
+        if resp.status_code == 404:
+            return True
+        txt = resp.text or ""
+        if '"statusCode":10202' in txt or '"statusCode":10221' in txt or '"statusCode":10222' in txt:
+            return True
+        if re.search(r'"webapp\.user-detail"\s*:\s*\{[^}]*"statusCode"\s*:\s*(10202|10221|10222)\b', txt):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def load_all_checkpoints_into_memory():
     res_map, cmt_map, err_list = {}, {}, []
     for fn in sorted(os.listdir(CKPT_DIR)):
@@ -611,7 +633,8 @@ def load_all_checkpoints_into_memory():
             for pid, cdata in (d.get("comments") or {}).items():
                 cmt_map[str(pid)] = cdata
         else:
-            err_list.append(f"{code_str} ({d.get('b', {}).get('name', code_str)})")
+            b_info = d.get("b") or {}
+            err_list.append(f"{code_str} ({b_info.get('name', code_str)}) @{b_info.get('handle', '')} [{d.get('status')}]")
     return res_map, cmt_map, err_list
 
 
@@ -675,7 +698,7 @@ if RUN_MODE in ("all", "scrape"):
 
     logger.info("✅ อัปเดต followers/profile_like เพิ่ม: %d/%d สาขา", updated_cnt, len(missing_stat_files))
 
-    # ล้างเฉพาะ checkpoint ที่ status != "OK" เผื่อมีการอัปเดตลิงก์ใน Excel แล้ว
+    # ล้างเฉพาะ checkpoint ที่ status != "OK" (ยกเว้น NOT_FOUND ที่ลิงก์ใน Excel ยังไม่ได้เปลี่ยน จะข้ามให้เลยไม่ต้องยิงซ้ำ)
     reset_non_ok = []
     for idx_fn, fn in enumerate(sorted(os.listdir(CKPT_DIR))):
         if not fn.startswith("branch_") or not fn.endswith(".json"):
@@ -684,20 +707,28 @@ if RUN_MODE in ("all", "scrape"):
         with open(fp, "r", encoding="utf-8") as f:
             d = json.load(f)
         c = clean_branch_code(d.get("code"))
-        if d.get("status") != "OK":
+        st = d.get("status")
+        if st != "OK":
+            b_now = excel_code_map.get(c, {})
+            old_handle = (d.get("b") or {}).get("handle")
+            if st == "NOT_FOUND" and b_now.get("handle") == old_handle:
+                continue
             if RUN_MODE == "all" or (idx_fn % SHARD_TOTAL == SHARD_INDEX):
                 os.remove(fp)
-            b_now = excel_code_map.get(c, {})
             if b_now.get("handle"):
                 reset_non_ok.append(f"{c} ({b_now.get('name')}) @{b_now.get('handle')}")
 
     ok_only_codes = set()
+    not_found_codes = set()
     for fn in os.listdir(CKPT_DIR):
         if fn.startswith("branch_") and fn.endswith(".json"):
             with open(os.path.join(CKPT_DIR, fn), "r", encoding="utf-8") as f:
                 d = json.load(f)
+            c_code = clean_branch_code(d.get("code"))
             if d.get("status") == "OK":
-                ok_only_codes.add(clean_branch_code(d.get("code")))
+                ok_only_codes.add(c_code)
+            elif d.get("status") == "NOT_FOUND":
+                not_found_codes.add(c_code)
 
     if RUN_MODE != "scrape":
         with open(DONE_LOG, "w", encoding="utf-8") as f:
@@ -706,11 +737,21 @@ if RUN_MODE in ("all", "scrape"):
     if reset_non_ok:
         logger.info("🔄 พบสาขาที่อัปเดตลิงก์ใหม่ / ยังไม่สมบูรณ์ %d สาขา: %s", len(reset_non_ok), reset_non_ok)
 
-    if TEST_CODES:
-        allowed_test = {clean_branch_code(c) for c in TEST_CODES}
-        pending_pool = [b for b in all_branches if clean_branch_code(b["code"]) in allowed_test and b.get("handle")]
-    else:
-        pending_pool = [b for b in all_branches if clean_branch_code(b["code"]) not in ok_only_codes and b.get("handle")]
+    done_or_dead_codes = ok_only_codes | not_found_codes
+    seen_pool_codes = set()
+    pending_pool = []
+    allowed_test = {clean_branch_code(c) for c in TEST_CODES} if TEST_CODES else None
+    for b in all_branches:
+        c_code = clean_branch_code(b["code"])
+        if not b.get("handle") or c_code in seen_pool_codes:
+            continue
+        if allowed_test is not None:
+            if c_code in allowed_test:
+                pending_pool.append(b)
+                seen_pool_codes.add(c_code)
+        elif c_code not in done_or_dead_codes:
+            pending_pool.append(b)
+            seen_pool_codes.add(c_code)
 
     no_link_branches = [
         b for b in all_branches if clean_branch_code(b["code"]) not in ok_only_codes and not b.get("handle")
@@ -745,6 +786,7 @@ if RUN_MODE in ("all", "scrape"):
             code_str = clean_branch_code(b["code"])
             logger.info("[Shard %d/%d | %d/%d] > %s %s @%s", SHARD_INDEX + 1, SHARD_TOTAL, idx, len(to_run_now), code_str, b["name"], b["handle"])
             ps, fol_from_ytdlp, like_from_ytdlp, last_err = None, None, None, None
+            account_missing = False
             for attempt in range(3):
                 try:
                     ps, fol_from_ytdlp, like_from_ytdlp = fetch_posts(b["handle"], LIMIT, since)
@@ -752,10 +794,19 @@ if RUN_MODE in ("all", "scrape"):
                     break
                 except Exception as e:
                     last_err = e
+                    if attempt == 0 and is_tiktok_account_not_found(b["handle"]):
+                        account_missing = True
+                        break
                     if attempt < 2:
                         wait_s = 5 * (attempt + 1)
                         logger.warning("   retry %d/2 in %ss (%s)", attempt + 1, wait_s, e)
                         time.sleep(wait_s)
+
+            if account_missing:
+                logger.warning("   ⚠️ ไม่พบบัญชี TikTok @%s (ปิดบัญชีหรือเปลี่ยนชื่อ) — บันทึกข้ามอัตโนมัติ", b["handle"])
+                save_branch_checkpoint(code_str, b, [], {}, None, profile_like_val=None, status="NOT_FOUND")
+                shard_fail_list.append(f"{code_str} (@{b['handle']} - ไม่พบบัญชี)")
+                continue
 
             if last_err is not None:
                 logger.error("   ❌ ดึงไม่ได้ (%s): %s", b["handle"], last_err)
@@ -1041,13 +1092,41 @@ if not df_posts.empty:
 
 summary_path = os.getenv("GITHUB_STEP_SUMMARY")
 if summary_path:
-    valid_link_cnt = len([b for b in all_branches if b.get("handle")])
-    remaining_cnt = max(0, valid_link_cnt - len(results))
+    seen_codes_map = {}
+    dup_rows_info = []
+    for b in all_branches:
+        c = clean_branch_code(b["code"])
+        if not b.get("handle"):
+            continue
+        if c in seen_codes_map:
+            dup_rows_info.append(f"{c} ({b['name']} @{b['handle']} ซ้ำกับ @{seen_codes_map[c]['handle']})")
+        else:
+            seen_codes_map[c] = b
+
+    unique_valid_cnt = len(seen_codes_map)
+    not_found_cnt = len(failed)
+    remaining_cnt = max(0, unique_valid_cnt - len(results) - not_found_cnt)
+    still_pending_list = [
+        f"{c} ({b['name']}) @{b['handle']}"
+        for c, b in seen_codes_map.items()
+        if c not in results and not any(x.startswith(f"{c} ") for x in failed)
+    ]
+
     with open(summary_path, "a", encoding="utf-8") as sf:
         sf.write(f"## สรุปผลการดึงข้อมูล TikTok (รอบ `{RUN_TAG}`)\n\n")
-        sf.write(f"- **ไฟล์ต้นทาง:** `{EXCEL}` (รวม `{len(all_branches)}` สาขา | มีลิงก์ `{valid_link_cnt}` สาขา)\n")
-        sf.write(f"- **ดึงสำเร็จสะสม (OK):** `{len(results)}` สาขา | **รอดึงเพิ่ม:** `{remaining_cnt}` สาขา\n")
+        sf.write(
+            f"- **ไฟล์ต้นทาง:** `{EXCEL}` (ทั้งหมด `{len(all_branches)}` แถว | รหัสสาขาที่มีลิงก์ไม่ซ้ำ `{unique_valid_cnt}` สาขา)\n"
+        )
+        sf.write(
+            f"- **ดึงสำเร็จสะสม (OK):** `{len(results)}` สาขา | **ไม่พบบัญชี TikTok:** `{not_found_cnt}` สาขา | **รอดึงเพิ่ม:** `{remaining_cnt}` สาขา\n"
+        )
         sf.write(f"- **ยอด Followers ได้ครบ:** `{fol_ok_cnt}/{total_ok_cnt}` สาขา\n")
         sf.write(f"- **ยอด Profile Like ได้ครบ:** `{like_ok_cnt}/{total_ok_cnt}` สาขา\n")
         sf.write(f"- **จำนวนโพสต์รวม:** `{len(df_posts)}` โพสต์ | **คอมเมนต์รวม:** `{len(df_comments_all)}` รายการ\n")
         sf.write(f"- **ไฟล์ผลลัพธ์:** `{OUT_DIR}/tiktok_{stamp}.xlsx`, `{OUT_DIR}/days_json_{stamp}.zip`\n")
+        if dup_rows_info:
+            sf.write(f"- **หมายเหตุรหัสสาขาซ้ำใน Excel ({len(dup_rows_info)} แถว):** `{', '.join(dup_rows_info)}`\n")
+        if failed:
+            sf.write(f"- **สาขาที่ไม่พบบัญชี TikTok (ต้องตรวจสอบลิงก์ใน Excel):** `{', '.join(failed)}`\n")
+        if still_pending_list:
+            sf.write(f"- **สาขาที่ติดบล็อกชั่วคราว/รอดึงเพิ่ม:** `{', '.join(still_pending_list)}`\n")
