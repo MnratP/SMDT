@@ -2,20 +2,22 @@ name: TikTok Branch Tracker
 
 on:
   schedule:
-    # แนวทาง B: แบ่งรัน 4 รอบต่อวัน ห่างกันทุก 6 ชั่วโมง (เวลา UTC = เวลาไทย - 7 ชั่วโมง)
-    # ทั้ง 4 รอบนี้จะใช้โฟลเดอร์ Checkpoint ก้อนเดียวกันต่อเนื่อง (เพราะตั้ง CYCLE_SHIFT_HOURS = 6 ตัดวันตอน 18:00 น.)
-    - cron: "15 11 * * *"  # รอบที่ 1: 18:15 น. เวลาไทย (เริ่มรอบวันใหม่)
-    - cron: "15 17 * * *"  # รอบที่ 2: 00:15 น. เวลาไทย (ดึงต่ออัตโนมัติ)
-    - cron: "15 23 * * *"  # รอบที่ 3: 06:15 น. เวลาไทย (ดึงต่ออัตโนมัติ)
-    - cron: "15 5 * * *"   # รอบที่ 4: 12:15 น. เวลาไทย (เก็บตกรอบสุดท้าย จบราว 17:45 น.)
+    # โหมด Parallel 6 เครื่องพร้อมกัน (เวลา UTC = เวลาไทย - 7 ชั่วโมง)
+    # ทั้ง 2 รอบใช้โฟลเดอร์ Checkpoint เดียวกัน (เพราะตั้ง CYCLE_SHIFT_HOURS = 6 ตัดวันใหม่ตอน 18:00 น.)
+    - cron: "15 13 * * *"  # รอบหลัก: 20:15 น. เวลาไทย (เปิด 6 เครื่องดึงพร้อมกัน จบครบ ~223 สาขาใน ~4 ชม.)
+    - cron: "30 20 * * *"  # รอบเก็บตก: 03:30 น. เวลาไทย (เก็บตกเฉพาะสาขาที่อาจติดบล็อกชั่วคราว ถ้ารอบแรกครบแล้วจะจบใน 1 นาที)
+
+    # [ทางเลือกแนะนำ] หากต้องการเปลี่ยนเป็นรันแบบ "วันเว้นวัน (จันทร์-พุธ-ศุกร์)" ให้ใส่ # ปิด 2 บรรทัดบน แล้วเอา # หน้า 2 บรรทัดล่างออก:
+    # - cron: "15 13 * * 1,3,5"  # รอบหลัก 20:15 น. เฉพาะคืนวันจันทร์, พุธ, ศุกร์
+    # - cron: "30 20 * * 1,3,5"  # รอบเก็บตก 03:30 น. เช้ามืดวันอังคาร, พฤหัสบดี, เสาร์
 
   # ปุ่มกด Run workflow บนหน้าเว็บ GitHub เพื่อให้ทีม Operation สั่งรันเองได้ทุกเมื่อ
   workflow_dispatch:
     inputs:
       batch_size:
-        description: "จำนวนสาขาต่อรอบ (ใส่ 100 สำหรับ 3 รอบ หรือพิมพ์ all เพื่อรันครบทุกสาขาในรอบเดียว)"
+        description: "จำนวนสาขาต่อเครื่อง (ใส่ all เพื่อเก็บครบทุกสาขาในรอบเดียว หรือใส่ตัวเลขจำกัดต่อเครื่อง)"
         required: false
-        default: "100"
+        default: "all"
       days:
         description: "จำนวนวันที่ต้องการดึงโพสต์ย้อนหลัง"
         required: false
@@ -29,7 +31,7 @@ on:
         required: false
         default: ""
       run_tag:
-        description: "รหัสรอบ YYYYMMDD (เว้นว่าง = ใช้วันที่ปัจจุบันตามเวลาไทยอัตโนมัติ)"
+        description: "รหัสรอบ YYYYMMDD (เว้นว่าง = คำนวณตามเวลาไทยอัตโนมัติ)"
         required: false
         default: ""
 
@@ -43,19 +45,65 @@ permissions:
   contents: write
 
 jobs:
-  track-tiktok:
+  # ---------------------------------------------------------------------------
+  # Stage 1: คำนวณรหัสรอบ RUN_TAG ครั้งเดียวเพื่อให้ทั้ง 6 เครื่องและขั้นสรุปผลใช้วันที่ตรงกัน 100%
+  # ---------------------------------------------------------------------------
+  init:
+    name: เตรียมรหัสรอบการรัน (Init)
     runs-on: ubuntu-latest
-    # เพดานสูงสุดของ GitHub Actions คือ 360 นาที (6 ชั่วโมง) ตั้งไว้ 350 นาทีเผื่อเวลา Commit ไฟล์ตอนท้าย
+    outputs:
+      run_tag: ${{ steps.calc.outputs.run_tag }}
+    steps:
+      - name: คำนวณ RUN_TAG ประจำรอบ
+        id: calc
+        env:
+          INPUT_RUN_TAG: ${{ inputs.run_tag || '' }}
+          CYCLE_SHIFT_HOURS: "6"
+        run: |
+          if [ -n "${INPUT_RUN_TAG}" ]; then
+            TAG="${INPUT_RUN_TAG}"
+          else
+            TAG=$(python3 -c 'import os; from datetime import datetime, timedelta, timezone; tz = timezone(timedelta(hours=7)); shift = int(os.getenv("CYCLE_SHIFT_HOURS", "6")); print((datetime.now(tz) + timedelta(hours=shift)).strftime("%Y%m%d"))')
+          fi
+          echo "run_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Using RUN_TAG=${TAG}"
+
+  # ---------------------------------------------------------------------------
+  # Stage 2: เปิด 6 เครื่องรันขนานพร้อมกัน (แบ่งสาขาไม่ซ้ำกัน เครื่องละ ~37 สาขา)
+  # ---------------------------------------------------------------------------
+  scrape:
+    name: ดึงข้อมูลเครื่องที่ ${{ matrix.shard_label }} / 6
+    needs: init
+    runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard_index: 0
+            shard_label: 1
+          - shard_index: 1
+            shard_label: 2
+          - shard_index: 2
+            shard_label: 3
+          - shard_index: 3
+            shard_label: 4
+          - shard_index: 4
+            shard_label: 5
+          - shard_index: 5
+            shard_label: 6
 
     env:
       GITHUB_SOURCE_PATH: "รายชื่อสาขา_Hyper_TikTok_New.xlsx"
       GITHUB_EXPORT_DIR: "out_tiktok_batch"
-      BATCH_SIZE: ${{ inputs.batch_size || '100' }}
+      RUN_MODE: "scrape"
+      SHARD_INDEX: ${{ matrix.shard_index }}
+      SHARD_TOTAL: "6"
+      BATCH_SIZE: ${{ inputs.batch_size || 'all' }}
       DAYS: ${{ inputs.days || '45' }}
       LIMIT: ${{ inputs.limit || '150' }}
       TEST_CODES: ${{ inputs.test_codes || '' }}
-      RUN_TAG: ${{ inputs.run_tag || '' }}
+      RUN_TAG: ${{ needs.init.outputs.run_tag }}
       SOFT_TIME_LIMIT_MINUTES: "330"
 
     steps:
@@ -70,17 +118,83 @@ jobs:
       - name: 3) ติดตั้งไลบรารี (อัปเดต yt-dlp เป็นเวอร์ชันล่าสุดเสมอ)
         run: pip install -q -U -r requirements.txt
 
-      - name: 4) รันสคริปต์ดึงข้อมูล TikTok
+      - name: 4) บันทึกเวลาเริ่มต้นของเครื่องนี้
+        run: |
+          touch /tmp/shard_start_marker
+          sleep 1
+
+      - name: 5) รันดึงข้อมูลเฉพาะสาขาของเครื่องที่ ${{ matrix.shard_label }}
         run: python run_tiktok_tracker.py
 
-      - name: 5) บันทึกผลลัพธ์และ Checkpoint กลับขึ้น Repo
+      - name: 6) คัดแยกเฉพาะไฟล์ใหม่ที่เครื่องนี้สร้างขึ้น
+        if: always()
+        run: |
+          mkdir -p /tmp/shard_delta
+          if [ -d "${GITHUB_EXPORT_DIR}" ]; then
+            find "${GITHUB_EXPORT_DIR}" -type f -newer /tmp/shard_start_marker -exec cp --parents -a {} /tmp/shard_delta/ \;
+          fi
+          echo "จำนวนไฟล์ใหม่จากเครื่องที่ ${{ matrix.shard_label }}:"
+          find /tmp/shard_delta -type f | wc -l
+
+      - name: 7) ส่งไฟล์ย่อยของเครื่องที่ ${{ matrix.shard_label }} ไปรวมผล
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiktok-shard-${{ needs.init.outputs.run_tag }}-${{ matrix.shard_index }}
+          path: /tmp/shard_delta
+          include-hidden-files: true
+          retention-days: 2
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------
+  # Stage 3: รวม Checkpoint และรูปปกจากทั้ง 6 เครื่อง สร้างไฟล์ Excel/CSV/Zip และ Push ครั้งเดียว
+  # ---------------------------------------------------------------------------
+  export:
+    name: รวมผลทุกเครื่องและสร้างไฟล์ Excel
+    needs: [init, scrape]
+    if: always() && needs.init.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      GITHUB_SOURCE_PATH: "รายชื่อสาขา_Hyper_TikTok_New.xlsx"
+      GITHUB_EXPORT_DIR: "out_tiktok_batch"
+      RUN_MODE: "export"
+      DAYS: ${{ inputs.days || '45' }}
+      LIMIT: ${{ inputs.limit || '150' }}
+      RUN_TAG: ${{ needs.init.outputs.run_tag }}
+
+    steps:
+      - name: 1) ดึงไฟล์ล่าสุดจาก Repo
+        uses: actions/checkout@v4
+
+      - name: 2) รวมไฟล์ Checkpoint, รูปปก และ Log จากทั้ง 6 เครื่อง
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: tiktok-shard-${{ needs.init.outputs.run_tag }}-*
+          path: .
+          merge-multiple: true
+
+      - name: 3) ติดตั้ง Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 4) ติดตั้งไลบรารีสำหรับสร้างไฟล์ Excel
+        run: pip install -q -U openpyxl requests pandas yt-dlp
+
+      - name: 5) รวมข้อมูลทั้งหมดและสร้างไฟล์ Excel / CSV / Zip
+        run: python run_tiktok_tracker.py
+
+      - name: 6) บันทึกผลลัพธ์และ Checkpoint ทั้งหมดกลับขึ้น Repo
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "${GITHUB_EXPORT_DIR}"
           if ! git diff --cached --quiet; then
-            git commit -m "chore(tiktok): update ${GITHUB_EXPORT_DIR} [skip ci]"
+            git commit -m "chore(tiktok): update ${GITHUB_EXPORT_DIR} (${RUN_TAG}) [skip ci]"
             git pull --rebase origin HEAD
             git push origin HEAD
           else
