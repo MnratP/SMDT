@@ -60,6 +60,8 @@ jobs:
     steps:
       - name: 1) ดึงไฟล์จาก Repo
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: 2) คำนวณ RUN_TAG ประจำรอบ
         id: calc
@@ -79,7 +81,7 @@ jobs:
         env:
           TAG: ${{ steps.calc.outputs.run_tag }}
         run: |
-          PREV_RUN_ID=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow=tiktok_tracker.yml --limit 5 --json databaseId,status,conclusion --jq '[.[] | select(.status=="completed" and .conclusion=="failure")][0].databaseId // empty' || true)
+          PREV_RUN_ID=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow=tiktok_tracker.yml --limit 5 --json databaseId,status,conclusion --jq '([.[] | select(.status=="completed")][0] | select(.conclusion=="failure") | .databaseId) // empty' || true)
           if [ -n "${PREV_RUN_ID}" ]; then
             echo "พบรอบก่อนหน้าที่ยังบันทึกไม่เสร็จ (Run ID: ${PREV_RUN_ID}) กำลังตรวจสอบไฟล์ Checkpoint ที่ค้างอยู่..."
             mkdir -p /tmp/prev_shards "${GITHUB_EXPORT_DIR}"
@@ -99,16 +101,16 @@ jobs:
               git add "${GITHUB_EXPORT_DIR}/checkpoints_${TAG}" "${GITHUB_EXPORT_DIR}/logs" 2>/dev/null || true
               if ! git diff --cached --quiet; then
                 git commit -m "chore(tiktok): recover checkpoints from run ${PREV_RUN_ID} (${TAG}) [skip ci]"
-                git pull --rebase origin HEAD
-                git push origin HEAD
+                git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+                git push origin HEAD:"${GITHUB_REF_NAME}"
               fi
 
               # ตามด้วยบันทึกรูปปกทั้งหมด
               git add "${GITHUB_EXPORT_DIR}"
               if ! git diff --cached --quiet; then
                 git commit -m "chore(tiktok): recover covers from run ${PREV_RUN_ID} (${TAG}) [skip ci]"
-                git pull --rebase origin HEAD
-                git push origin HEAD
+                git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+                git push origin HEAD:"${GITHUB_REF_NAME}"
                 echo "✅ กู้คืน Checkpoint และรูปปกจากรอบก่อนหน้าเข้า Repo สำเร็จแล้ว!"
               fi
             else
@@ -157,6 +159,8 @@ jobs:
     steps:
       - name: 1) ดึงไฟล์ล่าสุดจาก Repo
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: 2) ติดตั้ง Python 3.11
         uses: actions/setup-python@v5
@@ -215,6 +219,8 @@ jobs:
     steps:
       - name: 1) ดึงไฟล์ล่าสุดจาก Repo
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: 2) รวมไฟล์ Checkpoint, รูปปก และ Log จากทั้ง 6 เครื่อง
         uses: actions/download-artifact@v4
@@ -266,16 +272,16 @@ jobs:
           git add "${GITHUB_EXPORT_DIR}/checkpoints_${RUN_TAG}" "${GITHUB_EXPORT_DIR}/logs" "${GITHUB_EXPORT_DIR}"/*.xlsx "${GITHUB_EXPORT_DIR}"/*.csv "${GITHUB_EXPORT_DIR}"/*.json 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore(tiktok): save checkpoints and excel (${RUN_TAG}) [skip ci]"
-            git pull --rebase origin HEAD
-            git push origin HEAD
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+            git push origin HEAD:"${GITHUB_REF_NAME}"
           fi
 
           # ตามด้วยรูปปกและไฟล์ที่เหลือในโฟลเดอร์
           git add "${GITHUB_EXPORT_DIR}"
           if ! git diff --cached --quiet; then
             git commit -m "chore(tiktok): update ${GITHUB_EXPORT_DIR} assets (${RUN_TAG}) [skip ci]"
-            git pull --rebase origin HEAD
-            git push origin HEAD
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
+            git push origin HEAD:"${GITHUB_REF_NAME}"
           else
             echo "ไม่มีไฟล์เพิ่มเติมใน ${GITHUB_EXPORT_DIR}"
           fi
