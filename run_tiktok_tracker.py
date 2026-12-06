@@ -66,23 +66,32 @@ DAYS = int(os.getenv("DAYS", "45") or "45")
 # จำนวนโพสต์สูงสุดต่อ 1 สาขา ที่ให้ yt-dlp กวาดอ่านจากหน้าโปรไฟล์ (ป้องกันการอ่านคลิปเก่าเกินจำเป็น)
 LIMIT = int(os.getenv("LIMIT", "150") or "150")
 
-# จำนวนสาขาที่จะดึงต่อการรัน 1 รอบ เพื่อป้องกันรันนานเกินเวลาหรือโดน TikTok บล็อก
-# - มีทั้งหมดราว 217 สาขา แบ่งรัน 3 รอบ (20:00, 23:00, 04:00) จึงตั้งค่าเริ่มต้นเป็น "100" สาขา/รอบ
-#   (รอบแรก 100 + รอบสอง 100 + รอบตีสี่เก็บที่เหลืออีก 17 สาขา พร้อมเผื่อโควตาเก็บตกสาขาที่ติดบล็อกชั่วคราว)
-# - ใส่ "all", "0", "none" หรือเว้นว่าง "" = รันทุกสาขาที่เหลือทั้งหมดให้จบในรอบเดียว (BATCH_SIZE = None)
-_batch_env = os.getenv("BATCH_SIZE", "100").strip()
+# จำนวนสาขาสูงสุดที่จะดึงต่อเครื่องใน 1 รอบ
+# - ในโหมดรันขนาน 6 เครื่อง (Parallel Matrix) ตั้งค่าเริ่มต้นเป็น "all" เพื่อให้แต่ละเครื่องเก็บสาขาในส่วนของตัวเอง (~37 สาขา) ให้ครบทั้งหมด
+# - หากต้องการจำกัดจำนวนสาขาต่อเครื่อง สามารถใส่ตัวเลข เช่น "50" ได้
+_batch_env = os.getenv("BATCH_SIZE", "all").strip()
 BATCH_SIZE = None if _batch_env.lower() in ("", "none", "0", "all") else int(_batch_env)
+
+# โหมดการทำงานของสคริปต์ (ใช้ร่วมกับ GitHub Actions Parallel Matrix):
+# - "all"    = ดึงข้อมูลและ Export ไฟล์ Excel จบในตัวเดียว (สำหรับรันเครื่องเดียวปกติ)
+# - "scrape" = ดึงเฉพาะสาขาที่แบ่งให้เครื่องตัวเอง (SHARD_INDEX / SHARD_TOTAL) ยังไม่สร้างไฟล์ Excel รวม
+# - "export" = รวมไฟล์ Checkpoint จากทุกเครื่องมาสร้างไฟล์ Excel, CSV และ Zip อย่างเดียว (ไม่ยิงดึงซ้ำ)
+RUN_MODE = os.getenv("RUN_MODE", "all").strip().lower() or "all"
+
+# ลำดับเครื่องย่อย (เริ่มนับจาก 0 ถึง SHARD_TOTAL - 1) และจำนวนเครื่องทั้งหมดที่รันขนานพร้อมกัน
+SHARD_INDEX = int(os.getenv("SHARD_INDEX", "0") or "0")
+SHARD_TOTAL = max(1, int(os.getenv("SHARD_TOTAL", "1") or "1"))
 
 # รหัสสาขาที่ต้องการเจาะจงรันเฉพาะกิจ คั่นด้วยลูกน้ำ เช่น "101,105,208"
 # - หากเว้นว่าง "" (ค่าปกติ) จะได้ TEST_CODES = None คือรันทุกสาขาที่มีลิงก์ในไฟล์ Excel
 _test_env = os.getenv("TEST_CODES", "").strip()
 TEST_CODES = [c.strip() for c in _test_env.split(",") if c.strip()] if _test_env else None
 
-# จำนวนชั่วโมงชดเชยเพื่อตัดรอบวันใหม่ (สำคัญมากสำหรับการรันข้ามเที่ยงคืน เช่น 20:00 -> 23:00 -> 04:00)
-# - ค่า "6" = ตัดขึ้นรอบวันใหม่ตั้งแต่ 18:00 น. เป็นต้นไป ทำให้รอบ 20:00 น., 23:00 น., 04:00 น.
-#   และการกดรันเก็บตกช่วงกลางวัน (ก่อน 18:00 น.) ใช้โฟลเดอร์ Checkpoint เดียวกันทั้งหมด (เป็นชื่อไฟล์ของเช้าวันส่งงาน)
-# - หากตั้งเป็น "-12" จะยึดวันที่เริ่มรันตอนค่ำเป็นชื่อไฟล์ (ตัดวันใหม่ตอนเที่ยงวัน 12:00 น.)
-# - หากรันเฉพาะช่วงเช้าหลังเที่ยงคืนอยู่แล้ว สามารถใช้ "6" หรือตั้งเป็น "0" ก็ได้
+# จำนวนชั่วโมงชดเชยเพื่อตัดรอบวันใหม่ (สำคัญมากสำหรับการรันข้ามวัน เช่น 18:15 -> 00:15 -> 06:15 -> 12:15)
+# - ค่า "6" = ตัดขึ้นรอบวันใหม่ตั้งแต่ 18:00 น. เป็นต้นไป ทำให้ทั้ง 4 รอบ (18:15 น., 00:15 น., 06:15 น., 12:15 น.)
+#   รวมถึงการกดรันเก็บตกเพิ่มเองก่อน 18:00 น. ใช้โฟลเดอร์ Checkpoint ก้อนเดียวกันทั้งหมดต่อเนื่องจนครบทุกสาขา
+# - หากตั้งเป็น "-12" จะตัดวันใหม่ตอนเที่ยงวัน (12:00 น.) แทน
+# - หากไม่ได้รันข้ามเที่ยงคืน สามารถตั้งเป็น "0" (ตัดวันใหม่ตอน 00:00 น. ตามเวลาจริง) ได้
 CYCLE_SHIFT_HOURS = int(os.getenv("CYCLE_SHIFT_HOURS", "6") or "0")
 
 # รหัสประจำรอบการรัน รูปแบบ YYYYMMDD (เช่น "20261206") ใช้แยกโฟลเดอร์ Checkpoint ไม่ให้ปนกับข้อมูลวันอื่น
@@ -128,7 +137,12 @@ UA = (
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
 
-log_file = os.path.join(LOG_DIR, f"tiktok_run_{RUN_TAG}_{datetime.now(TZ).strftime('%H%M%S')}.log")
+_mode_suffix = (
+    f"_shard{SHARD_INDEX + 1}of{SHARD_TOTAL}"
+    if RUN_MODE == "scrape" and SHARD_TOTAL > 1
+    else (f"_{RUN_MODE}" if RUN_MODE != "all" else "")
+)
+log_file = os.path.join(LOG_DIR, f"tiktok_run_{RUN_TAG}{_mode_suffix}_{datetime.now(TZ).strftime('%H%M%S')}.log")
 logger = logging.getLogger(f"tiktok_run_{RUN_TAG}")
 logger.setLevel(logging.INFO)
 logger.handlers.clear()
@@ -570,10 +584,11 @@ def save_branch_checkpoint(code_str, b_info, posts_list, comments_dict, fol_val,
     }
     with open(os.path.join(CKPT_DIR, f"branch_{code_str}.json"), "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
-    done = load_completed_codes()
-    done.add(code_str)
-    with open(DONE_LOG, "w", encoding="utf-8") as f:
-        json.dump(sorted(list(done)), f, ensure_ascii=False, indent=2)
+    if RUN_MODE != "scrape":
+        done = load_completed_codes()
+        done.add(code_str)
+        with open(DONE_LOG, "w", encoding="utf-8") as f:
+            json.dump(sorted(list(done)), f, ensure_ascii=False, indent=2)
 
 
 def load_all_checkpoints_into_memory():
@@ -601,55 +616,7 @@ def load_all_checkpoints_into_memory():
 
 
 # ==============================================================================
-# 3) เติมยอด followers และ profile_like เฉพาะสาขาที่ยังเป็น None ใน checkpoints_<RUN_TAG>
-# ==============================================================================
-missing_stat_files = []
-for fn in sorted(os.listdir(CKPT_DIR)):
-    if not fn.startswith("branch_") or not fn.endswith(".json"):
-        continue
-    fp = os.path.join(CKPT_DIR, fn)
-    with open(fp, "r", encoding="utf-8") as f:
-        d = json.load(f)
-    if d.get("status") == "OK" and (d.get("fol") is None or d.get("profile_like") is None):
-        missing_stat_files.append((fp, d))
-
-logger.info("พบสาขาที่ยังขาด followers หรือ profile_like: %d สาขา", len(missing_stat_files))
-updated_cnt = 0
-for idx, (fp, d) in enumerate(missing_stat_files, 1):
-    b = d.get("b") or {}
-    code_str = clean_branch_code(d.get("code"))
-    handle = b.get("handle")
-    if not handle:
-        continue
-    fol, prof_like = fetch_follower_and_profile_like(
-        handle, fallback_fol=d.get("fol"), fallback_like=d.get("profile_like")
-    )
-    changed = False
-    if d.get("fol") is None and fol is not None:
-        d["fol"] = fol
-        changed = True
-    if d.get("profile_like") is None and prof_like is not None:
-        d["profile_like"] = prof_like
-        changed = True
-    if changed:
-        with open(fp, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False)
-        updated_cnt += 1
-    logger.info(
-        "[%d/%d] %s %s -> followers=%s | profile_like=%s",
-        idx,
-        len(missing_stat_files),
-        code_str,
-        b.get("name"),
-        d.get("fol"),
-        d.get("profile_like"),
-    )
-    time.sleep(random.uniform(1.2, 2.5))
-
-logger.info("✅ อัปเดต followers/profile_like เพิ่ม: %d/%d สาขา", updated_cnt, len(missing_stat_files))
-
-# ==============================================================================
-# 4) ตรวจสอบสาขาที่มีลิงก์ใน Excel แต่ยังไม่มีข้อมูล OK ใน checkpoints_<RUN_TAG> แล้วดึงเพิ่ม
+# 3) เติมยอด followers และ profile_like และ 4) ดึงข้อมูลสาขาที่ยังขาด (ทำงานในโหมด all / scrape)
 # ==============================================================================
 now = datetime.now(TZ)
 today = f"{RUN_TAG[:4]}-{RUN_TAG[4:6]}-{RUN_TAG[6:8]}" if re.fullmatch(r"\d{8}", RUN_TAG) else now.strftime("%Y-%m-%d")
@@ -659,130 +626,207 @@ since = datetime(_base_date.year, _base_date.month, _base_date.day, 0, 0, 0, tzi
 all_branches = read_branches(EXCEL)
 excel_code_map = {clean_branch_code(b["code"]): b for b in all_branches}
 
-# ล้างเฉพาะ checkpoint ที่ status != "OK" เผื่อมีการอัปเดตลิงก์ใน Excel แล้ว
-reset_non_ok = []
-for fn in sorted(os.listdir(CKPT_DIR)):
-    if not fn.startswith("branch_") or not fn.endswith(".json"):
-        continue
-    fp = os.path.join(CKPT_DIR, fn)
-    with open(fp, "r", encoding="utf-8") as f:
-        d = json.load(f)
-    c = clean_branch_code(d.get("code"))
-    if d.get("status") != "OK":
-        os.remove(fp)
-        b_now = excel_code_map.get(c, {})
-        if b_now.get("handle"):
-            reset_non_ok.append(f"{c} ({b_now.get('name')}) @{b_now.get('handle')}")
-
-ok_only_codes = set()
-for fn in os.listdir(CKPT_DIR):
-    if fn.startswith("branch_") and fn.endswith(".json"):
-        with open(os.path.join(CKPT_DIR, fn), "r", encoding="utf-8") as f:
-            d = json.load(f)
-        if d.get("status") == "OK":
-            ok_only_codes.add(clean_branch_code(d.get("code")))
-
-with open(DONE_LOG, "w", encoding="utf-8") as f:
-    json.dump(sorted(list(ok_only_codes)), f, ensure_ascii=False, indent=2)
-
-if reset_non_ok:
-    logger.info("🔄 พบสาขาที่อัปเดตลิงก์ใหม่ / ยังไม่สมบูรณ์ %d สาขา: %s", len(reset_non_ok), reset_non_ok)
-
-if TEST_CODES:
-    allowed_test = {clean_branch_code(c) for c in TEST_CODES}
-    pending_pool = [b for b in all_branches if clean_branch_code(b["code"]) in allowed_test and b.get("handle")]
-else:
-    pending_pool = [b for b in all_branches if clean_branch_code(b["code"]) not in ok_only_codes and b.get("handle")]
-
-no_link_branches = [
-    b for b in all_branches if clean_branch_code(b["code"]) not in ok_only_codes and not b.get("handle")
-]
-
-to_run_now = pending_pool[:BATCH_SIZE] if (BATCH_SIZE and BATCH_SIZE > 0) else pending_pool
-logger.info(
-    "สาขาใน Excel: %d | เสร็จแล้วสะสม (OK): %d | ไม่มีลิงก์: %d | รอดึงเพิ่ม: %d | รันรอบนี้: %d",
-    len(all_branches),
-    len(ok_only_codes),
-    len(no_link_branches),
-    len(pending_pool),
-    len(to_run_now),
-)
-
-try:
-    for idx, b in enumerate(to_run_now, 1):
-        elapsed_min = (time.monotonic() - SCRIPT_START_MONOTONIC) / 60.0
-        if SOFT_TIME_LIMIT_MINUTES > 0 and elapsed_min >= SOFT_TIME_LIMIT_MINUTES:
-            logger.warning(
-                "⏰ ใช้เวลาถึงเกณฑ์ปลอดภัย %.1f/%d นาทีแล้ว — หยุดดึงสาขาเพิ่มในรอบนี้ เพื่อไปสร้างไฟล์ Excel ทันที",
-                elapsed_min,
-                SOFT_TIME_LIMIT_MINUTES,
-            )
-            break
-
-        code_str = clean_branch_code(b["code"])
-        logger.info("[%d/%d] > %s %s @%s", idx, len(to_run_now), code_str, b["name"], b["handle"])
-        ps, fol_from_ytdlp, like_from_ytdlp, last_err = None, None, None, None
-        for attempt in range(3):
-            try:
-                ps, fol_from_ytdlp, like_from_ytdlp = fetch_posts(b["handle"], LIMIT, since)
-                last_err = None
-                break
-            except Exception as e:
-                last_err = e
-                if attempt < 2:
-                    wait_s = 5 * (attempt + 1)
-                    logger.warning("   retry %d/2 in %ss (%s)", attempt + 1, wait_s, e)
-                    time.sleep(wait_s)
-
-        if last_err is not None:
-            logger.error("   ❌ ดึงไม่ได้ (%s): %s", b["handle"], last_err)
+if RUN_MODE in ("all", "scrape"):
+    missing_stat_files = []
+    for fn in sorted(os.listdir(CKPT_DIR)):
+        if not fn.startswith("branch_") or not fn.endswith(".json"):
             continue
+        fp = os.path.join(CKPT_DIR, fn)
+        with open(fp, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if d.get("status") == "OK" and (d.get("fol") is None or d.get("profile_like") is None):
+            missing_stat_files.append((fp, d))
 
-        cov_ok = 0
-        for p in ps:
-            fp = save_cover(p["id"], p.get("cover_candidates") or [p.get("cover_url")])
-            if fp:
-                p["cover_src"] = p["cover_url"]
-                p["cover_file"] = fp
-                p["cover_url"] = COVER_BASE_URL + os.path.basename(fp)
-                cov_ok += 1
+    if SHARD_TOTAL > 1:
+        missing_stat_files = missing_stat_files[SHARD_INDEX::SHARD_TOTAL]
 
+    logger.info("พบสาขาที่ยังขาด followers หรือ profile_like (ส่วนของเครื่องนี้): %d สาขา", len(missing_stat_files))
+    updated_cnt = 0
+    for idx, (fp, d) in enumerate(missing_stat_files, 1):
+        b = d.get("b") or {}
+        code_str = clean_branch_code(d.get("code"))
+        handle = b.get("handle")
+        if not handle:
+            continue
         fol, prof_like = fetch_follower_and_profile_like(
-            b["handle"], fallback_fol=fol_from_ytdlp, fallback_like=like_from_ytdlp
+            handle, fallback_fol=d.get("fol"), fallback_like=d.get("profile_like")
         )
-        b_comments = {}
-        for p in ps:
-            if p.get("c", 0) > 0:
-                cms = fetch_tiktok_comments(p["id"], max_count=MAX_COMMENTS_PER_POST)
-                if cms:
-                    b_comments[p["id"]] = {
-                        "code": code_str,
-                        "date": p["date"],
-                        "ch": "TT",
-                        "postId": p["id"],
-                        "cap": p["cap"],
-                        "at": datetime.now(timezone.utc).isoformat(),
-                        "items": cms,
-                    }
-                time.sleep(0.4)
-
-        save_branch_checkpoint(code_str, b, ps, b_comments, fol, profile_like_val=prof_like, status="OK")
+        changed = False
+        if d.get("fol") is None and fol is not None:
+            d["fol"] = fol
+            changed = True
+        if d.get("profile_like") is None and prof_like is not None:
+            d["profile_like"] = prof_like
+            changed = True
+        if changed:
+            with open(fp, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False)
+            updated_cnt += 1
         logger.info(
-            "   ✅ saved checkpoint %s | posts=%d | covers=%d/%d | followers=%s | profile_like=%s",
+            "[%d/%d] %s %s -> followers=%s | profile_like=%s",
+            idx,
+            len(missing_stat_files),
             code_str,
-            len(ps),
-            cov_ok,
-            len(ps),
-            fol,
-            prof_like,
+            b.get("name"),
+            d.get("fol"),
+            d.get("profile_like"),
         )
-        time.sleep(random.uniform(3, 6))
+        time.sleep(random.uniform(1.2, 2.5))
 
-except KeyboardInterrupt:
-    logger.warning("⏸️ หยุดชั่วคราวแล้ว — ข้อมูลที่จบไปแล้วถูกเซฟไว้ใน %s เรียบร้อย", CKPT_DIR)
+    logger.info("✅ อัปเดต followers/profile_like เพิ่ม: %d/%d สาขา", updated_cnt, len(missing_stat_files))
+
+    # ล้างเฉพาะ checkpoint ที่ status != "OK" เผื่อมีการอัปเดตลิงก์ใน Excel แล้ว
+    reset_non_ok = []
+    for idx_fn, fn in enumerate(sorted(os.listdir(CKPT_DIR))):
+        if not fn.startswith("branch_") or not fn.endswith(".json"):
+            continue
+        fp = os.path.join(CKPT_DIR, fn)
+        with open(fp, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        c = clean_branch_code(d.get("code"))
+        if d.get("status") != "OK":
+            if RUN_MODE == "all" or (idx_fn % SHARD_TOTAL == SHARD_INDEX):
+                os.remove(fp)
+            b_now = excel_code_map.get(c, {})
+            if b_now.get("handle"):
+                reset_non_ok.append(f"{c} ({b_now.get('name')}) @{b_now.get('handle')}")
+
+    ok_only_codes = set()
+    for fn in os.listdir(CKPT_DIR):
+        if fn.startswith("branch_") and fn.endswith(".json"):
+            with open(os.path.join(CKPT_DIR, fn), "r", encoding="utf-8") as f:
+                d = json.load(f)
+            if d.get("status") == "OK":
+                ok_only_codes.add(clean_branch_code(d.get("code")))
+
+    if RUN_MODE != "scrape":
+        with open(DONE_LOG, "w", encoding="utf-8") as f:
+            json.dump(sorted(list(ok_only_codes)), f, ensure_ascii=False, indent=2)
+
+    if reset_non_ok:
+        logger.info("🔄 พบสาขาที่อัปเดตลิงก์ใหม่ / ยังไม่สมบูรณ์ %d สาขา: %s", len(reset_non_ok), reset_non_ok)
+
+    if TEST_CODES:
+        allowed_test = {clean_branch_code(c) for c in TEST_CODES}
+        pending_pool = [b for b in all_branches if clean_branch_code(b["code"]) in allowed_test and b.get("handle")]
+    else:
+        pending_pool = [b for b in all_branches if clean_branch_code(b["code"]) not in ok_only_codes and b.get("handle")]
+
+    no_link_branches = [
+        b for b in all_branches if clean_branch_code(b["code"]) not in ok_only_codes and not b.get("handle")
+    ]
+
+    shard_pool = pending_pool[SHARD_INDEX::SHARD_TOTAL] if SHARD_TOTAL > 1 else pending_pool
+    to_run_now = shard_pool[:BATCH_SIZE] if (BATCH_SIZE and BATCH_SIZE > 0) else shard_pool
+    logger.info(
+        "เครื่องที่ %d/%d | สาขาใน Excel: %d | เสร็จเดิม (OK): %d | ไม่มีลิงก์: %d | รอดึงรวม: %d | แบ่งให้เครื่องนี้รัน: %d",
+        SHARD_INDEX + 1,
+        SHARD_TOTAL,
+        len(all_branches),
+        len(ok_only_codes),
+        len(no_link_branches),
+        len(pending_pool),
+        len(to_run_now),
+    )
+
+    shard_done_cnt = 0
+    shard_fail_list = []
+    try:
+        for idx, b in enumerate(to_run_now, 1):
+            elapsed_min = (time.monotonic() - SCRIPT_START_MONOTONIC) / 60.0
+            if SOFT_TIME_LIMIT_MINUTES > 0 and elapsed_min >= SOFT_TIME_LIMIT_MINUTES:
+                logger.warning(
+                    "⏰ ใช้เวลาถึงเกณฑ์ปลอดภัย %.1f/%d นาทีแล้ว — หยุดดึงสาขาเพิ่มในรอบนี้ เพื่อบันทึกผลทันที",
+                    elapsed_min,
+                    SOFT_TIME_LIMIT_MINUTES,
+                )
+                break
+
+            code_str = clean_branch_code(b["code"])
+            logger.info("[Shard %d/%d | %d/%d] > %s %s @%s", SHARD_INDEX + 1, SHARD_TOTAL, idx, len(to_run_now), code_str, b["name"], b["handle"])
+            ps, fol_from_ytdlp, like_from_ytdlp, last_err = None, None, None, None
+            for attempt in range(3):
+                try:
+                    ps, fol_from_ytdlp, like_from_ytdlp = fetch_posts(b["handle"], LIMIT, since)
+                    last_err = None
+                    break
+                except Exception as e:
+                    last_err = e
+                    if attempt < 2:
+                        wait_s = 5 * (attempt + 1)
+                        logger.warning("   retry %d/2 in %ss (%s)", attempt + 1, wait_s, e)
+                        time.sleep(wait_s)
+
+            if last_err is not None:
+                logger.error("   ❌ ดึงไม่ได้ (%s): %s", b["handle"], last_err)
+                shard_fail_list.append(f"{code_str} (@{b['handle']})")
+                continue
+
+            cov_ok = 0
+            for p in ps:
+                fp = save_cover(p["id"], p.get("cover_candidates") or [p.get("cover_url")])
+                if fp:
+                    p["cover_src"] = p["cover_url"]
+                    p["cover_file"] = fp
+                    p["cover_url"] = COVER_BASE_URL + os.path.basename(fp)
+                    cov_ok += 1
+
+            fol, prof_like = fetch_follower_and_profile_like(
+                b["handle"], fallback_fol=fol_from_ytdlp, fallback_like=like_from_ytdlp
+            )
+            b_comments = {}
+            for p in ps:
+                if p.get("c", 0) > 0:
+                    cms = fetch_tiktok_comments(p["id"], max_count=MAX_COMMENTS_PER_POST)
+                    if cms:
+                        b_comments[p["id"]] = {
+                            "code": code_str,
+                            "date": p["date"],
+                            "ch": "TT",
+                            "postId": p["id"],
+                            "cap": p["cap"],
+                            "at": datetime.now(timezone.utc).isoformat(),
+                            "items": cms,
+                        }
+                    time.sleep(0.4)
+
+            save_branch_checkpoint(code_str, b, ps, b_comments, fol, profile_like_val=prof_like, status="OK")
+            shard_done_cnt += 1
+            logger.info(
+                "   ✅ saved checkpoint %s | posts=%d | covers=%d/%d | followers=%s | profile_like=%s",
+                code_str,
+                len(ps),
+                cov_ok,
+                len(ps),
+                fol,
+                prof_like,
+            )
+            time.sleep(random.uniform(3, 6))
+
+    except KeyboardInterrupt:
+        logger.warning("⏸️ หยุดชั่วคราวแล้ว — ข้อมูลที่จบไปแล้วถูกเซฟไว้ใน %s เรียบร้อย", CKPT_DIR)
+
+    if RUN_MODE == "scrape":
+        logger.info(
+            "✅ จบการทำงานโหมด scrape เครื่องที่ %d/%d: สำเร็จเพิ่ม %d/%d สาขา",
+            SHARD_INDEX + 1,
+            SHARD_TOTAL,
+            shard_done_cnt,
+            len(to_run_now),
+        )
+        summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as sf:
+                sf.write(f"### เครื่องย่อยที่ `{SHARD_INDEX + 1}/{SHARD_TOTAL}` (รอบ `{RUN_TAG}`)\n")
+                sf.write(f"- **รับผิดชอบรอบนี้:** `{len(to_run_now)}` สาขา | **ดึงสำเร็จ:** `{shard_done_cnt}` สาขา\n")
+                if shard_fail_list:
+                    sf.write(f"- **ดึงไม่ผ่านชั่วคราว ({len(shard_fail_list)} สาขา):** `{', '.join(shard_fail_list)}`\n")
+        raise SystemExit(0)
 
 results, all_comments, failed = load_all_checkpoints_into_memory()
-logger.info("🎉 สรุปล่าสุด (รอบ %s): ดึงสำเร็จทั้งหมด %d สาขา", RUN_TAG, len(results))
+with open(DONE_LOG, "w", encoding="utf-8") as f:
+    json.dump(sorted(list(results.keys())), f, ensure_ascii=False, indent=2)
+logger.info("🎉 สรุปล่าสุดรวมทุกเครื่อง (รอบ %s): ดึงสำเร็จทั้งหมด %d สาขา", RUN_TAG, len(results))
 
 # ==============================================================================
 # 5) Export ไฟล์รวมจาก checkpoints_<RUN_TAG> ลงโฟลเดอร์ github_export_dir
