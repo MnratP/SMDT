@@ -992,14 +992,16 @@ with pd.ExcelWriter(local_xlsx, engine="openpyxl") as writer:
     df_comments_all.to_excel(writer, sheet_name="tiktok_comments_all", index=False)
 
 local_zip = os.path.join(LOCAL_EXPORT, f"days_json_{stamp}.zip")
-with zipfile.ZipFile(local_zip, "w", zipfile.ZIP_DEFLATED) as z:
-    for root, _, fs in os.walk(LOCAL_EXPORT):
-        for fn in fs:
-            if fn.endswith(".zip"):
-                continue
-            full_p = os.path.join(root, fn)
-            rel_p = os.path.relpath(full_p, LOCAL_EXPORT)
-            z.write(full_p, rel_p)
+with zipfile.ZipFile(local_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for sub_dir in ("days_json", "comments", "thumbs"):
+        sub_full = os.path.join(LOCAL_EXPORT, sub_dir)
+        if not os.path.exists(sub_full):
+            continue
+        for root, _, fs in os.walk(sub_full):
+            for fn in fs:
+                full_p = os.path.join(root, fn)
+                rel_p = os.path.relpath(full_p, LOCAL_EXPORT)
+                z.write(full_p, rel_p)
 
 os.makedirs(OUT_DIR, exist_ok=True)
 for fn in [f"tiktok_{stamp}.xlsx", f"days_json_{stamp}.zip"] + [fn for _, fn in csv_files]:
