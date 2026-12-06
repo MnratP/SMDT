@@ -4,7 +4,7 @@ on:
   schedule:
     # โหมด Parallel 6 เครื่องพร้อมกัน (เวลา UTC = เวลาไทย - 7 ชั่วโมง)
     # ทั้ง 2 รอบใช้โฟลเดอร์ Checkpoint เดียวกัน (เพราะตั้ง CYCLE_SHIFT_HOURS = 6 ตัดวันใหม่ตอน 18:00 น.)
-    - cron: "15 13 * * *"  # รอบหลัก: 20:15 น. เวลาไทย (เปิด 6 เครื่องดึงพร้อมกัน จบครบ ~223 สาขาใน ~4 ชม.)
+    - cron: "15 13 * * *"  # รอบหลัก: 20:15 น. เวลาไทย (เปิด 6 เครื่องดึงพร้อมกัน จบครบ ~223 สาขาใน ~2.5-4 ชม.)
     - cron: "30 20 * * *"  # รอบเก็บตก: 03:30 น. เวลาไทย (เก็บตกเฉพาะสาขาที่อาจติดบล็อกชั่วคราว ถ้ารอบแรกครบแล้วจะจบใน 1 นาที)
 
     # [ทางเลือกแนะนำ] หากต้องการเปลี่ยนเป็นรันแบบ "วันเว้นวัน (จันทร์-พุธ-ศุกร์)" ให้ใส่ # ปิด 2 บรรทัดบน แล้วเอา # หน้า 2 บรรทัดล่างออก:
@@ -40,21 +40,28 @@ concurrency:
   group: tiktok-branch-tracker
   cancel-in-progress: false
 
-# อนุญาตให้ GitHub Actions บันทึกไฟล์ผลลัพธ์กลับเข้า Repo MnratP/SMDT ได้โดยตรง
+# อนุญาตให้ GitHub Actions บันทึกไฟล์กลับเข้า Repo และอ่าน Artifact กู้คืนรอบก่อนหน้าได้
 permissions:
   contents: write
+  actions: read
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Stage 1: คำนวณรหัสรอบ RUN_TAG ครั้งเดียวเพื่อให้ทั้ง 6 เครื่องและขั้นสรุปผลใช้วันที่ตรงกัน 100%
+  # Stage 1: คำนวณรหัสรอบ RUN_TAG และกู้คืน Checkpoint อัตโนมัติหากรอบก่อนหน้า Push ไม่ผ่าน
   # ---------------------------------------------------------------------------
   init:
     name: เตรียมรหัสรอบการรัน (Init)
     runs-on: ubuntu-latest
     outputs:
       run_tag: ${{ steps.calc.outputs.run_tag }}
+    env:
+      GITHUB_EXPORT_DIR: "out_tiktok_batch"
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: คำนวณ RUN_TAG ประจำรอบ
+      - name: 1) ดึงไฟล์จาก Repo
+        uses: actions/checkout@v4
+
+      - name: 2) คำนวณ RUN_TAG ประจำรอบ
         id: calc
         env:
           INPUT_RUN_TAG: ${{ inputs.run_tag || '' }}
@@ -68,8 +75,49 @@ jobs:
           echo "run_tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "Using RUN_TAG=${TAG}"
 
+      - name: 3) กู้คืน Checkpoint จากรอบก่อนหน้าอัตโนมัติ (กรณีรอบก่อนติดปัญหาตอนรวมผล)
+        env:
+          TAG: ${{ steps.calc.outputs.run_tag }}
+        run: |
+          PREV_RUN_ID=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow=tiktok_tracker.yml --limit 5 --json databaseId,status,conclusion --jq '[.[] | select(.status=="completed" and .conclusion=="failure")][0].databaseId // empty' || true)
+          if [ -n "${PREV_RUN_ID}" ]; then
+            echo "พบรอบก่อนหน้าที่ยังบันทึกไม่เสร็จ (Run ID: ${PREV_RUN_ID}) กำลังตรวจสอบไฟล์ Checkpoint ที่ค้างอยู่..."
+            mkdir -p /tmp/prev_shards "${GITHUB_EXPORT_DIR}"
+            if gh run download "${PREV_RUN_ID}" --repo "${GITHUB_REPOSITORY}" -p "tiktok-shard-${TAG}-*" -D /tmp/prev_shards 2>/dev/null; then
+              if [ -d "/tmp/prev_shards/${GITHUB_EXPORT_DIR}" ]; then
+                cp -a "/tmp/prev_shards/${GITHUB_EXPORT_DIR}/." "${GITHUB_EXPORT_DIR}/"
+              fi
+              for d in /tmp/prev_shards/tiktok-shard-*/"${GITHUB_EXPORT_DIR}"; do
+                [ -d "$d" ] && cp -a "$d/." "${GITHUB_EXPORT_DIR}/"
+              done
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git config http.postBuffer 524288000
+              find "${GITHUB_EXPORT_DIR}" -type f -size +95M -delete || true
+
+              # บันทึก Checkpoint ของทั้ง 217 สาขาขึ้นก่อนเป็นอันดับแรก (ไฟล์เล็ก เซฟเสร็จในไม่กี่วินาที)
+              git add "${GITHUB_EXPORT_DIR}/checkpoints_${TAG}" "${GITHUB_EXPORT_DIR}/logs" 2>/dev/null || true
+              if ! git diff --cached --quiet; then
+                git commit -m "chore(tiktok): recover checkpoints from run ${PREV_RUN_ID} (${TAG}) [skip ci]"
+                git pull --rebase origin HEAD
+                git push origin HEAD
+              fi
+
+              # ตามด้วยบันทึกรูปปกทั้งหมด
+              git add "${GITHUB_EXPORT_DIR}"
+              if ! git diff --cached --quiet; then
+                git commit -m "chore(tiktok): recover covers from run ${PREV_RUN_ID} (${TAG}) [skip ci]"
+                git pull --rebase origin HEAD
+                git push origin HEAD
+                echo "✅ กู้คืน Checkpoint และรูปปกจากรอบก่อนหน้าเข้า Repo สำเร็จแล้ว!"
+              fi
+            else
+              echo "ไม่มี Artifact รอบ ${TAG} ค้างใน Run ${PREV_RUN_ID}"
+            fi
+          fi
+
   # ---------------------------------------------------------------------------
-  # Stage 2: เปิด 6 เครื่องรันขนานพร้อมกัน (แบ่งสาขาไม่ซ้ำกัน เครื่องละ ~37 สาขา)
+  # Stage 2: เปิด 6 เครื่องรันขนานพร้อมกัน (แบ่งสาขาไม่ซ้ำกัน)
   # ---------------------------------------------------------------------------
   scrape:
     name: ดึงข้อมูลเครื่องที่ ${{ matrix.shard_label }} / 6
@@ -107,7 +155,7 @@ jobs:
       SOFT_TIME_LIMIT_MINUTES: "330"
 
     steps:
-      - name: 1) ดึงไฟล์จาก Repo
+      - name: 1) ดึงไฟล์ล่าสุดจาก Repo
         uses: actions/checkout@v4
 
       - name: 2) ติดตั้ง Python 3.11
@@ -147,7 +195,7 @@ jobs:
           if-no-files-found: ignore
 
   # ---------------------------------------------------------------------------
-  # Stage 3: รวม Checkpoint และรูปปกจากทั้ง 6 เครื่อง สร้างไฟล์ Excel/CSV/Zip และ Push ครั้งเดียว
+  # Stage 3: รวม Checkpoint และรูปปกจากทั้ง 6 เครื่อง สร้างไฟล์ Excel/CSV/Zip และ Push ขึ้น Repo
   # ---------------------------------------------------------------------------
   export:
     name: รวมผลทุกเครื่องและสร้างไฟล์ Excel
@@ -187,16 +235,47 @@ jobs:
       - name: 5) รวมข้อมูลทั้งหมดและสร้างไฟล์ Excel / CSV / Zip
         run: python run_tiktok_tracker.py
 
-      - name: 6) บันทึกผลลัพธ์และ Checkpoint ทั้งหมดกลับขึ้น Repo
+      - name: 6) อัปโหลดไฟล์รายงาน (Excel, CSV, Zip) ไว้ในช่อง Artifacts หน้าเว็บ Actions (รองรับไฟล์ใหญ่เกิน 100 MB)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiktok-export-${{ needs.init.outputs.run_tag }}
+          path: |
+            ${{ env.GITHUB_EXPORT_DIR }}/tiktok_${{ needs.init.outputs.run_tag }}.xlsx
+            ${{ env.GITHUB_EXPORT_DIR }}/days_json_${{ needs.init.outputs.run_tag }}.zip
+            ${{ env.GITHUB_EXPORT_DIR }}/tiktok_*_${{ needs.init.outputs.run_tag }}.csv
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: 7) บันทึกผลลัพธ์และ Checkpoint กลับขึ้น GitHub Repo
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config http.postBuffer 524288000
+
+          # ป้องกัน GitHub ปฏิเสธการ Push ทั้งก้อนหากมีไฟล์เดี่ยวขนาดเกิน 95 MB (เช่นไฟล์ .zip ขนาดใหญ่)
+          LARGE_FILES=$(find "${GITHUB_EXPORT_DIR}" -type f -size +95M || true)
+          if [ -n "${LARGE_FILES}" ]; then
+            echo "⚠️ พบไฟล์เดี่ยวขนาดเกิน 95 MB (สามารถกดดาวน์โหลดไฟล์ตัวเต็มได้จากหัวข้อ Artifacts: tiktok-export-${RUN_TAG} บนหน้าเว็บ Actions):"
+            echo "${LARGE_FILES}"
+            find "${GITHUB_EXPORT_DIR}" -type f -size +95M -delete
+          fi
+
+          # บันทึก Checkpoint และไฟล์รายงาน Excel/CSV ขึ้นก่อนเป็นอันดับแรก
+          git add "${GITHUB_EXPORT_DIR}/checkpoints_${RUN_TAG}" "${GITHUB_EXPORT_DIR}/logs" "${GITHUB_EXPORT_DIR}"/*.xlsx "${GITHUB_EXPORT_DIR}"/*.csv "${GITHUB_EXPORT_DIR}"/*.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(tiktok): save checkpoints and excel (${RUN_TAG}) [skip ci]"
+            git pull --rebase origin HEAD
+            git push origin HEAD
+          fi
+
+          # ตามด้วยรูปปกและไฟล์ที่เหลือในโฟลเดอร์
           git add "${GITHUB_EXPORT_DIR}"
           if ! git diff --cached --quiet; then
-            git commit -m "chore(tiktok): update ${GITHUB_EXPORT_DIR} (${RUN_TAG}) [skip ci]"
+            git commit -m "chore(tiktok): update ${GITHUB_EXPORT_DIR} assets (${RUN_TAG}) [skip ci]"
             git pull --rebase origin HEAD
             git push origin HEAD
           else
-            echo "ไม่มีไฟล์เปลี่ยนแปลงใน ${GITHUB_EXPORT_DIR}"
+            echo "ไม่มีไฟล์เพิ่มเติมใน ${GITHUB_EXPORT_DIR}"
           fi
