@@ -1,0 +1,12 @@
+2026-12-09 21:34:12,220 | INFO | Log started -> out_tiktok_batch/logs/tiktok_run_20261210_shard2of6_043412.log
+2026-12-09 21:34:12,489 | INFO | พบสาขาที่ยังขาด followers หรือ profile_like (ส่วนของเครื่องนี้): 3 สาขา
+2026-12-09 21:34:16,052 | INFO | [1/3] 5003 ขอนแก่น 1 -> followers=1322 | profile_like=8482
+2026-12-09 21:34:20,561 | INFO | [2/3] 5044 จันทบุรี -> followers=1823 | profile_like=11300
+2026-12-09 21:34:24,215 | INFO | [3/3] 5119 บัวใหญ่ -> followers=3185 | profile_like=23800
+2026-12-09 21:34:25,630 | INFO | ✅ อัปเดต followers/profile_like เพิ่ม: 3/3 สาขา
+2026-12-09 21:34:26,029 | INFO | เครื่องที่ 2/6 | สาขาใน Excel: 235 | เสร็จเดิม (OK): 217 | ไม่มีลิงก์: 12 | รอดึงรวม: 2 | แบ่งให้เครื่องนี้รัน: 1
+2026-12-09 21:34:26,029 | INFO | [Shard 2/6 | 1/1] > 5143 สตึก @lotus.satuek
+2026-12-09 21:34:31,854 | WARNING |    retry 1/2 in 5s (no data returned (blocked or handle changed))
+2026-12-09 21:34:39,993 | WARNING |    retry 2/2 in 10s (no data returned (blocked or handle changed))
+2026-12-09 21:34:51,880 | ERROR |    ❌ ดึงไม่ได้ (lotus.satuek): no data returned (blocked or handle changed)
+2026-12-09 21:34:51,880 | INFO | ✅ จบการทำงานโหมด scrape เครื่องที่ 2/6: สำเร็จเพิ่ม 0/1 สาขา
