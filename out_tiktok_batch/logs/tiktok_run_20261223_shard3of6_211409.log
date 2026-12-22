@@ -1,0 +1,79 @@
+2026-12-22 14:14:09,669 | INFO | Log started -> out_tiktok_batch/logs/tiktok_run_20261223_shard3of6_211409.log
+2026-12-22 14:14:09,685 | INFO | พบสาขาที่ยังขาด followers หรือ profile_like (ส่วนของเครื่องนี้): 0 สาขา
+2026-12-22 14:14:09,685 | INFO | ✅ อัปเดต followers/profile_like เพิ่ม: 0/0 สาขา
+2026-12-22 14:14:09,685 | INFO | เครื่องที่ 3/6 | สาขาใน Excel: 235 | เสร็จเดิม (OK): 0 | ไม่มีลิงก์: 12 | รอดึงรวม: 221 | แบ่งให้เครื่องนี้รัน: 37
+2026-12-22 14:14:09,685 | INFO | [Shard 3/6 | 1/37] > 5041 สมุย @lotussamui
+2026-12-22 14:16:14,614 | INFO |    ✅ saved checkpoint 5041 | posts=29 | covers=29/29 | followers=1161 | profile_like=7569
+2026-12-22 14:16:19,954 | INFO | [Shard 3/6 | 2/37] > 5070 บ้านฉาง @lotuss.mall.baanc
+2026-12-22 14:18:01,971 | INFO |    ✅ saved checkpoint 5070 | posts=6 | covers=6/6 | followers=1267 | profile_like=7365
+2026-12-22 14:18:07,144 | INFO | [Shard 3/6 | 3/37] > 5051 วังหิน @lotuss_wanghin_mall
+2026-12-22 14:20:01,789 | INFO |    ✅ saved checkpoint 5051 | posts=117 | covers=117/117 | followers=557 | profile_like=3061
+2026-12-22 14:20:06,607 | INFO | [Shard 3/6 | 4/37] > 5017 ภูเก็ต @lotussphuket
+2026-12-22 14:23:06,662 | INFO |    ✅ saved checkpoint 5017 | posts=61 | covers=61/61 | followers=11700 | profile_like=387000
+2026-12-22 14:23:12,038 | INFO | [Shard 3/6 | 5/37] > 5075 ศรีสะเกษ @lotuss.mall.sisaket
+2026-12-22 14:25:03,202 | INFO |    ✅ saved checkpoint 5075 | posts=11 | covers=11/11 | followers=1992 | profile_like=11700
+2026-12-22 14:25:07,813 | INFO | [Shard 3/6 | 6/37] > 5016 ศรีนครินทร์ @lotussrinakarin016
+2026-12-22 14:27:23,343 | INFO |    ✅ saved checkpoint 5016 | posts=19 | covers=19/19 | followers=1844 | profile_like=12100
+2026-12-22 14:27:27,316 | INFO | [Shard 3/6 | 7/37] > 5015 ฟอร์จูนทาวน์ @lotuss5015
+2026-12-22 14:30:01,388 | INFO |    ✅ saved checkpoint 5015 | posts=147 | covers=147/147 | followers=4815 | profile_like=30200
+2026-12-22 14:30:04,647 | INFO | [Shard 3/6 | 8/37] > 5060 นวนคร @lotuss_navanakorn
+2026-12-22 14:32:25,810 | INFO |    ✅ saved checkpoint 5060 | posts=53 | covers=53/53 | followers=2477 | profile_like=23400
+2026-12-22 14:32:31,719 | INFO | [Shard 3/6 | 9/37] > 5034 เชียงใหม่ คำเที่ยง @lotus.kamtiang
+2026-12-22 14:34:55,614 | INFO |    ✅ saved checkpoint 5034 | posts=58 | covers=58/58 | followers=1285 | profile_like=10100
+2026-12-22 14:34:59,426 | INFO | [Shard 3/6 | 10/37] > 5043 นครปฐม @mall.nakhonpathom
+2026-12-22 14:37:08,223 | INFO |    ✅ saved checkpoint 5043 | posts=8 | covers=8/8 | followers=1131 | profile_like=6076
+2026-12-22 14:37:13,615 | INFO | [Shard 3/6 | 11/37] > 5046 หนองคาย @lotussnongkhai2
+2026-12-22 14:39:18,047 | INFO |    ✅ saved checkpoint 5046 | posts=5 | covers=5/5 | followers=899 | profile_like=5780
+2026-12-22 14:39:23,813 | INFO | [Shard 3/6 | 12/37] > 5049 พระราม 1 @lotus.rama01
+2026-12-22 14:41:34,171 | INFO |    ✅ saved checkpoint 5049 | posts=82 | covers=82/82 | followers=204 | profile_like=3038
+2026-12-22 14:41:38,408 | INFO | [Shard 3/6 | 13/37] > 5073 สิงห์บุรี @lotuss.singburi1
+2026-12-22 14:43:55,744 | INFO |    ✅ saved checkpoint 5073 | posts=136 | covers=136/136 | followers=559 | profile_like=2620
+2026-12-22 14:44:00,627 | INFO | [Shard 3/6 | 14/37] > 5081 ลำลูกกา คลอง 2 @lotus.lamlukkmall
+2026-12-22 14:46:05,255 | INFO |    ✅ saved checkpoint 5081 | posts=37 | covers=37/37 | followers=544 | profile_like=4229
+2026-12-22 14:46:08,370 | INFO | [Shard 3/6 | 15/37] > 5087 สุขาภิบาล 3 @lotus.sukhapibal3
+2026-12-22 14:48:09,130 | INFO |    ✅ saved checkpoint 5087 | posts=27 | covers=27/27 | followers=3675 | profile_like=64100
+2026-12-22 14:48:15,029 | INFO | [Shard 3/6 | 16/37] > 5093 ตราด @lotusstrat
+2026-12-22 14:50:20,519 | INFO |    ✅ saved checkpoint 5093 | posts=147 | covers=147/147 | followers=1473 | profile_like=7481
+2026-12-22 14:50:25,594 | INFO | [Shard 3/6 | 17/37] > 5099 ท่ายาง ทาวน์ @lotussthayang
+2026-12-22 14:52:52,863 | INFO |    ✅ saved checkpoint 5099 | posts=63 | covers=63/63 | followers=4734 | profile_like=64100
+2026-12-22 14:52:58,156 | INFO | [Shard 3/6 | 18/37] > 5105 หนองเรือ @lotussmall_nongruea
+2026-12-22 14:54:53,330 | INFO |    ✅ saved checkpoint 5105 | posts=45 | covers=45/45 | followers=928 | profile_like=4390
+2026-12-22 14:54:57,932 | INFO | [Shard 3/6 | 19/37] > 5111 แม่สอด @lotus_maesod
+2026-12-22 14:56:55,929 | INFO |    ✅ saved checkpoint 5111 | posts=54 | covers=54/54 | followers=1415 | profile_like=10000
+2026-12-22 14:57:00,763 | INFO | [Shard 3/6 | 20/37] > 5117 แกลง @lotus5117mall
+2026-12-22 14:59:06,752 | INFO |    ✅ saved checkpoint 5117 | posts=89 | covers=89/89 | followers=1497 | profile_like=9510
+2026-12-22 14:59:11,820 | INFO | [Shard 3/6 | 21/37] > 5123 โรจนะ @fcmallrojana
+2026-12-22 15:01:18,529 | INFO |    ✅ saved checkpoint 5123 | posts=137 | covers=137/137 | followers=1810 | profile_like=22900
+2026-12-22 15:01:23,015 | INFO | [Shard 3/6 | 22/37] > 5129 บางเลน @lotuss.banglen
+2026-12-22 15:03:33,766 | INFO |    ✅ saved checkpoint 5129 | posts=27 | covers=27/27 | followers=1768 | profile_like=11500
+2026-12-22 15:03:36,858 | INFO | [Shard 3/6 | 23/37] > 5135 ท่าตูม @lotuss_thatum
+2026-12-22 15:06:00,704 | INFO |    ✅ saved checkpoint 5135 | posts=44 | covers=44/44 | followers=2544 | profile_like=19100
+2026-12-22 15:06:05,680 | INFO | [Shard 3/6 | 24/37] > 5141 โชคชัย @lotus_chokchai
+2026-12-22 15:08:21,905 | INFO |    ✅ saved checkpoint 5141 | posts=7 | covers=7/7 | followers=1722 | profile_like=20100
+2026-12-22 15:08:25,350 | INFO | [Shard 3/6 | 25/37] > 5147 นางรอง @mall5147
+2026-12-22 15:10:41,555 | INFO |    ✅ saved checkpoint 5147 | posts=10 | covers=10/10 | followers=405 | profile_like=3073
+2026-12-22 15:10:46,818 | INFO | [Shard 3/6 | 26/37] > 5153 ปักธงชัย @lotus_pakthongchai5153
+2026-12-22 15:13:02,744 | INFO |    ✅ saved checkpoint 5153 | posts=1 | covers=1/1 | followers=3377 | profile_like=31900
+2026-12-22 15:13:08,384 | INFO | [Shard 3/6 | 27/37] > 5159 อู่ทอง @lotus.mall.uthong
+2026-12-22 15:15:20,246 | INFO |    ✅ saved checkpoint 5159 | posts=137 | covers=137/137 | followers=122 | profile_like=1278
+2026-12-22 15:15:24,119 | INFO | [Shard 3/6 | 28/37] > 5165 โนนไทย @linelotussnonthai
+2026-12-22 15:16:32,465 | INFO |    ✅ saved checkpoint 5165 | posts=16 | covers=16/16 | followers=1269 | profile_like=5712
+2026-12-22 15:16:38,079 | INFO | [Shard 3/6 | 29/37] > 5171 อ่างทอง @lotuss.angthong.m
+2026-12-22 15:19:00,379 | INFO |    ✅ saved checkpoint 5171 | posts=55 | covers=55/55 | followers=1869 | profile_like=44400
+2026-12-22 15:19:03,752 | INFO | [Shard 3/6 | 30/37] > 5177 ลาดกระบัง @lotusladkrabang
+2026-12-22 15:21:20,514 | INFO |    ✅ saved checkpoint 5177 | posts=7 | covers=7/7 | followers=1831 | profile_like=22200
+2026-12-22 15:21:24,353 | INFO | [Shard 3/6 | 31/37] > 5185 ไอคอนสยาม @lotuss.eatery.ics
+2026-12-22 15:22:47,781 | INFO |    ✅ saved checkpoint 5185 | posts=13 | covers=13/13 | followers=234 | profile_like=6692
+2026-12-22 15:22:51,437 | INFO | [Shard 3/6 | 32/37] > 5191 แม่ริม @lotuss_maerim
+2026-12-22 15:25:28,721 | INFO |    ✅ saved checkpoint 5191 | posts=80 | covers=80/80 | followers=2341 | profile_like=21700
+2026-12-22 15:25:32,335 | INFO | [Shard 3/6 | 33/37] > 5506 มุกดาหาร @lotuss.mukdahan
+2026-12-22 15:28:05,710 | INFO |    ✅ saved checkpoint 5506 | posts=9 | covers=9/9 | followers=1429 | profile_like=10000
+2026-12-22 15:28:08,720 | INFO | [Shard 3/6 | 34/37] > 5514 พะเยา @lotus.mall.phayao
+2026-12-22 15:30:29,353 | INFO |    ✅ saved checkpoint 5514 | posts=47 | covers=47/47 | followers=461 | profile_like=3483
+2026-12-22 15:30:34,374 | INFO | [Shard 3/6 | 35/37] > 5521 แม่จัน @mall.lotussmaechan
+2026-12-22 15:33:21,502 | INFO |    ✅ saved checkpoint 5521 | posts=48 | covers=48/48 | followers=0 | profile_like=14000
+2026-12-22 15:33:26,746 | INFO | [Shard 3/6 | 36/37] > 5529 หลังสวน @lotussmall_langsuan
+2026-12-22 15:35:34,378 | INFO |    ✅ saved checkpoint 5529 | posts=150 | covers=150/150 | followers=2477 | profile_like=28500
+2026-12-22 15:35:39,718 | INFO | [Shard 3/6 | 37/37] > 6564 วังน้ำเย็น @wangnumyen_lotuss
+2026-12-22 15:37:51,352 | INFO |    ✅ saved checkpoint 6564 | posts=110 | covers=110/110 | followers=309 | profile_like=950
+2026-12-22 15:37:54,873 | INFO | ✅ จบการทำงานโหมด scrape เครื่องที่ 3/6: สำเร็จเพิ่ม 37/37 สาขา
