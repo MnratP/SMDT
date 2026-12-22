@@ -1,0 +1,5 @@
+2026-12-22 21:15:11,431 | INFO | Log started -> out_tiktok_batch/logs/tiktok_run_20261223_export_041511.log
+2026-12-22 21:15:11,747 | INFO | 🎉 สรุปล่าสุดรวมทุกเครื่อง (รอบ 20261223): ดึงสำเร็จทั้งหมด 217 สาขา
+2026-12-22 21:15:32,296 | INFO | ✅ Export สำเร็จและบันทึกลง out_tiktok_batch เรียบร้อยแล้ว
+2026-12-22 21:15:32,296 | INFO |    - tiktok_20261223.xlsx | days_json_20261223.zip | branches=217 | posts=13958 | comments=5207
+2026-12-22 21:15:32,297 | INFO |    - Log file: out_tiktok_batch/logs/tiktok_run_20261223_export_041511.log
