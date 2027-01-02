@@ -1,0 +1,10 @@
+2027-01-02 21:04:55,944 | INFO | Log started -> out_tiktok_batch/logs/tiktok_run_20270103_shard1of6_040455.log
+2027-01-02 21:04:56,096 | INFO | พบสาขาที่ยังขาด followers หรือ profile_like (ส่วนของเครื่องนี้): 1 สาขา
+2027-01-02 21:04:56,529 | INFO | [1/1] 5103 วารินชำราบ -> followers=2290 | profile_like=54600
+2027-01-02 21:04:58,522 | INFO | ✅ อัปเดต followers/profile_like เพิ่ม: 1/1 สาขา
+2027-01-02 21:04:58,755 | INFO | เครื่องที่ 1/6 | สาขาใน Excel: 235 | เสร็จเดิม (OK): 216 | ไม่มีลิงก์: 12 | รอดึงรวม: 2 | แบ่งให้เครื่องนี้รัน: 1
+2027-01-02 21:04:58,755 | INFO | [Shard 1/6 | 1/1] > 5077 บ้านโป่ง @lotus.banpong
+2027-01-02 21:05:00,315 | WARNING |    retry 1/2 in 5s (no data returned (blocked or handle changed))
+2027-01-02 21:05:06,063 | WARNING |    retry 2/2 in 10s (no data returned (blocked or handle changed))
+2027-01-02 21:05:16,870 | ERROR |    ❌ ดึงไม่ได้ (lotus.banpong): no data returned (blocked or handle changed)
+2027-01-02 21:05:16,870 | INFO | ✅ จบการทำงานโหมด scrape เครื่องที่ 1/6: สำเร็จเพิ่ม 0/1 สาขา
